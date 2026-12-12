@@ -32,6 +32,8 @@ export interface TradingPosition {
   pnlColor?: string;
   /** Nub length left of the pill, in bar widths — see PriceLineOptions. */
   leftNubBars?: number;
+  /** Extra space between the last candle and the pill, in bar widths. */
+  pillGapBars?: number;
   /** Line thickness in px — defaults to 1, same as order lines. */
   lineWidth?: number;
   color?: string;
@@ -59,6 +61,8 @@ export interface TradingOrder {
   extentFromRight?: number;
   /** Nub length left of the pill, in bar widths — see PriceLineOptions. */
   leftNubBars?: number;
+  /** Extra space between the last candle and the pill, in bar widths. */
+  pillGapBars?: number;
   /** Cursor hint passthrough, for lines whose drag is host-specific. */
   cursor?: string;
   /** Id of a position or order whose pill this one stacks after horizontally. */
@@ -462,6 +466,7 @@ export class TradingController {
       closeButton: !lineOnly && p.readOnly !== true,
       extentFromRight: 1,
       leftNubBars: p.leftNubBars,
+      pillGapBars: p.pillGapBars,
       leftLabelColor: p.pnlColor,
       leftLabelBold: true,
       anchorAfterLastBar: p.anchorAfterLastBar ?? true,
@@ -486,6 +491,7 @@ export class TradingController {
       closeButton: !lineOnly && o.readOnly !== true,
       extentFromRight: o.extentFromRight ?? 1,
       leftNubBars: o.leftNubBars,
+      pillGapBars: o.pillGapBars,
       cursor: o.cursor ?? (draggable ? 'ns-resize' : undefined),
       anchorAfterLastBar: o.anchorAfterLastBar ?? true,
       chainGroup: o.chainTo !== undefined ? () => {

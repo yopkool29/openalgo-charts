@@ -67,6 +67,12 @@ export interface PriceLineOptions {
    * 0 draws no nub at all. Bar units scale with the zoom naturally.
    */
   leftNubBars?: number;
+  /**
+   * Extra horizontal space between the last candle and the pill, in bar
+   * widths — only for lines anchored after the last bar. Default 0 (the
+   * base offset of half a bar plus 10px keeps its historical value).
+   */
+  pillGapBars?: number;
   /** Draw a close (cancel) segment at the end of the pill group; hit-tests as `${id}::close`. */
   closeButton?: boolean;
   /** Stable id returned by hit-test (for click/drag routing). */
@@ -81,7 +87,7 @@ export interface PriceLineOptions {
  * letting the caller fall back to its own anchor. The visible-range fallback
  * subtracts the right offset, which is whitespace rather than data.
  */
-function lastBarX(rc: PrimitiveRenderContext, dpr: number): number {
+function lastBarX(rc: PrimitiveRenderContext, dpr: number, gapBars = 0): number {
   try {
     const bars = rc.bars?.();
     let ix = NaN;
@@ -92,7 +98,8 @@ function lastBarX(rc: PrimitiveRenderContext, dpr: number): number {
       const vr = rc.timeScale.visibleRange();
       ix = vr.to - (rc.timeScale.rightOffset ?? 0);
     }
-    return Math.round(rc.timeScale.indexToX(ix) * dpr) + Math.round((rc.timeScale.barSpacing / 2 + 10) * dpr);
+    return Math.round(rc.timeScale.indexToX(ix) * dpr)
+      + Math.round((rc.timeScale.barSpacing * (0.5 + Math.max(0, gapBars)) + 10) * dpr);
   } catch {
     return NaN;
   }
@@ -261,7 +268,7 @@ export class PriceLine implements IPrimitive {
       if (chain !== null) {
         anchor = Math.round(chain.x1 * dpr) + 4 * dpr;
       } else if (this._opts.anchorAfterLastBar === true) {
-        const bx = lastBarX(rc, dpr);
+        const bx = lastBarX(rc, dpr, this._opts.pillGapBars ?? 0);
         anchor = Number.isFinite(bx) ? Math.max(4 * dpr, bx) : xStart + (extent === 1 ? 6 * dpr : 0);
       } else {
         anchor = xStart + (extent === 1 ? 6 * dpr : 0);
