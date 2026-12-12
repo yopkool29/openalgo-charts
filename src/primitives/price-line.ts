@@ -8,7 +8,7 @@
  * the classic tag: the close segment hit-tests as `${id}::close`, everything else drags.
  */
 import type { IPrimitive, PrimitiveHost, PrimitiveRenderContext, PrimitiveHit, ZOrder } from './primitive';
-import { contrastText, withAlpha, shade, drawPillGroup, type PillSegment } from '../render/pill';
+import { contrastText, withAlpha, shade, drawPillGroup, measurePillGroupWidth, type PillSegment } from '../render/pill';
 import { dashPattern, type CanvasLineStyle } from '../render/grid';
 import { drawAxisTag } from './axis-tag';
 import type { LooseOptional } from '../helpers/types';
@@ -38,6 +38,23 @@ export interface PriceLineOptions {
   qty?: string | number;
   /** Info text segment (order type, price, P&L ...): the classic left tag text. */
   leftLabel?: string;
+  /** Text color of the info segment (defaults to the neutral surface text). */
+  leftLabelColor?: string;
+  /** Bold weight on the info segment, for a P&L readout that must scan first. */
+  leftLabelBold?: boolean;
+  /**
+   * Anchor the pill just right of the last bar instead of the line start,
+   * clamped inside the plot so it never slides under the price axis. Lines
+   * spanning the full width otherwise hide their pill at the far left, away
+   * from the price action the trader is watching.
+   */
+  anchorAfterLastBar?: boolean;
+  /**
+   * Geometry of a reference pill this one chains after (horizontal stacking,
+   * e.g. a bracket leg following its position pill). Media-px metrics as the
+   * reference line last drew them; absent or undrawn falls back to the own anchor.
+   */
+  chainGroup?: () => { x1: number } | null;
   /**
    * Fraction of the plot width the line spans, measured from the right (price)
    * axis. 1 = full width (default); 0.3 = only the rightmost 30%, like a
@@ -50,6 +67,29 @@ export interface PriceLineOptions {
   id: string;
   /** Cursor hint when hovered (e.g. 'ns-resize' for draggable lines). */
   cursor?: string;
+}
+
+/**
+ * Device-px x just right of the last candle, the spot a trader reads as "the
+ * price now". Falls back to NaN when the data layer cannot place the last bar,
+ * letting the caller fall back to its own anchor. The visible-range fallback
+ * subtracts the right offset, which is whitespace rather than data.
+ */
+function lastBarX(rc: PrimitiveRenderContext, dpr: number): number {
+  try {
+    const bars = rc.bars?.();
+    let ix = NaN;
+    if (bars !== undefined && bars.length > 0) {
+      ix = rc.dataLayer.timeToIndexFloat(bars[bars.length - 1]!.time);
+    }
+    if (!Number.isFinite(ix)) {
+      const vr = rc.timeScale.visibleRange();
+      ix = vr.to - (rc.timeScale.rightOffset ?? 0);
+    }
+    return Math.round(rc.timeScale.indexToX(ix) * dpr) + Math.round((rc.timeScale.barSpacing / 2 + 10) * dpr);
+  } catch {
+    return NaN;
+  }
 }
 
 /** Pill/segment height in media px (shared by draw + hit-test). */
@@ -117,6 +157,11 @@ export class PriceLine implements IPrimitive {
 
   public options(): Readonly<PriceLineOptions> {
     return this._opts;
+  }
+
+  /** Pill-group geometry as last drawn (media px), for chaining after it. */
+  public groupMetrics(): { x0: number; x1: number; closeX0: number } | null {
+    return this._group;
   }
 
   public zOrder(): ZOrder {
@@ -219,7 +264,13 @@ export class PriceLine implements IPrimitive {
         segments.push({ text: String(this._opts.qty), fill: surface, textColor: surfaceText, border });
       }
       if (this._opts.leftLabel !== undefined && this._opts.leftLabel !== '') {
-        segments.push({ text: this._opts.leftLabel, fill: surface, textColor: surfaceText, border });
+        segments.push({
+          text: this._opts.leftLabel,
+          fill: surface,
+          textColor: this._opts.leftLabelColor ?? surfaceText,
+          border,
+          bold: this._opts.leftLabelBold === true,
+        });
       }
       if (this._opts.closeButton === true) {
         segments.push({
@@ -229,7 +280,24 @@ export class PriceLine implements IPrimitive {
           border: closeHovered ? color : border,
         });
       }
-      this._group = drawPillGroup(ctx, xStart + (extent === 1 ? 6 * dpr : 0), y, segments, {
+      // The x must be chosen before drawing: chaining after a reference pill,
+      // else after the last bar when asked, else the line start. Always clamped
+      // so the group fits inside the plot, since a pill under the price axis
+      // reads as missing rather than shifted.
+      const totalW = measurePillGroupWidth(ctx, segments, { padX, gap: GAP * dpr, dpr });
+      let anchor: number;
+      const chain = this._opts.chainGroup?.() ?? null;
+      if (chain !== null) {
+        anchor = Math.round(chain.x1 * dpr) + 4 * dpr;
+      } else if (this._opts.anchorAfterLastBar === true) {
+        const bx = lastBarX(rc, dpr);
+        anchor = Number.isFinite(bx) ? Math.max(4 * dpr, bx) : xStart + (extent === 1 ? 6 * dpr : 0);
+      } else {
+        anchor = xStart + (extent === 1 ? 6 * dpr : 0);
+      }
+      const maxX = xEnd - totalW - 4 * dpr;
+      const pillX = Math.max(4 * dpr, Math.min(anchor, maxX));
+      this._group = drawPillGroup(ctx, pillX, y, segments, {
         height: boxH, padX, radius: r, gap: GAP * dpr, backplate: transparentBg ? undefined : rc.theme.background, dpr,
       });
     }
@@ -245,10 +313,12 @@ export class PriceLine implements IPrimitive {
     // the close segment routes as a click, the rest of the group drags the line.
     const g = this._group;
     if (g !== null && distance <= TAG_H / 2 + 1 && x >= g.x0 && x <= g.x1) {
+      // A pill hit reports zero distance: where a leg's pill overlaps a nearby
+      // line the pill is the bigger, more precise target and must win the tie.
       if (this._opts.closeButton && x >= g.closeX0) {
-        return { externalId: `${this._opts.id}::close`, zOrder: 'normal', distance, cursor: 'pointer' };
+        return { externalId: `${this._opts.id}::close`, zOrder: 'normal', distance: 0, cursor: 'pointer' };
       }
-      return { externalId: this._opts.id, zOrder: 'normal', distance, cursor: this._opts.cursor } satisfies LooseOptional<PrimitiveHit> as PrimitiveHit;
+      return { externalId: this._opts.id, zOrder: 'normal', distance: 0, cursor: this._opts.cursor } satisfies LooseOptional<PrimitiveHit> as PrimitiveHit;
     }
     if (distance > 4) return null;
     return { externalId: this._opts.id, zOrder: 'normal', distance, cursor: this._opts.cursor } satisfies LooseOptional<PrimitiveHit> as PrimitiveHit;

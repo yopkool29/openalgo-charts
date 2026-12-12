@@ -165,6 +165,8 @@ export interface PillSegment {
   fill: string;
   textColor: string;
   border?: string;
+  /** Draw and measure the text with a bold weight instead of the ambient one. */
+  bold?: boolean;
 }
 
 interface PillGroupMetrics {
@@ -174,6 +176,45 @@ interface PillGroupMetrics {
   x1: number;
   /** Left edge of the close segment (Infinity when none), media px. */
   closeX0: number;
+}
+
+/**
+ * Width of each segment in device px, measured with the font the segment will
+ * draw in: a bold segment must be measured bold or the box clips its text.
+ * Bold swaps the weight of the caller-set font by rebuilding it at `fontPx`,
+ * since a canvas font string cannot be patched in place.
+ */
+function segmentWidths(
+  ctx: CanvasRenderingContext2D,
+  segments: readonly PillSegment[],
+  padX: number,
+  dpr: number,
+  fontPx: number,
+): number[] {
+  return segments.map((s) => {
+    if (s.close === true) return CLOSE_SEGMENT_W * dpr;
+    if (s.bold === true) {
+      ctx.save();
+      ctx.font = `700 ${fontPx * dpr}px system-ui, sans-serif`;
+      const w = ctx.measureText(s.text ?? '').width + padX * 2;
+      ctx.restore();
+      return w;
+    }
+    return ctx.measureText(s.text ?? '').width + padX * 2;
+  });
+}
+
+/**
+ * Total width of a pill group in device px, identical to what drawPillGroup
+ * would paint. Positioning needs it before x is chosen (edge clamping).
+ */
+export function measurePillGroupWidth(
+  ctx: CanvasRenderingContext2D,
+  segments: readonly PillSegment[],
+  opts: { padX: number; gap: number; dpr: number; fontPx?: number },
+): number {
+  const widths = segmentWidths(ctx, segments, opts.padX, opts.dpr, opts.fontPx ?? 11);
+  return widths.reduce((a, b) => a + b, 0) + opts.gap * Math.max(0, segments.length - 1);
 }
 
 /**
@@ -187,10 +228,11 @@ export function drawPillGroup(
   x: number,
   yCenter: number,
   segments: readonly PillSegment[],
-  opts: { height: number; padX: number; radius: number; gap: number; backplate?: string | undefined; dpr: number },
+  opts: { height: number; padX: number; radius: number; gap: number; backplate?: string | undefined; dpr: number; fontPx?: number },
 ): PillGroupMetrics {
   const { height, padX, radius, gap, dpr } = opts;
-  const widths = segments.map((s) => (s.close === true ? CLOSE_SEGMENT_W * dpr : ctx.measureText(s.text ?? '').width + padX * 2));
+  const fontPx = opts.fontPx ?? 11;
+  const widths = segmentWidths(ctx, segments, padX, dpr, fontPx);
   const total = widths.reduce((a, b) => a + b, 0) + gap * Math.max(0, segments.length - 1);
   if (opts.backplate !== undefined) {
     ctx.beginPath();
@@ -226,7 +268,14 @@ export function drawPillGroup(
       ctx.fillStyle = s.textColor;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(s.text ?? '', cx + padX, yCenter);
+      if (s.bold === true) {
+        ctx.save();
+        ctx.font = `700 ${fontPx * dpr}px system-ui, sans-serif`;
+        ctx.fillText(s.text ?? '', cx + padX, yCenter);
+        ctx.restore();
+      } else {
+        ctx.fillText(s.text ?? '', cx + padX, yCenter);
+      }
     }
     cx += w + gap;
   }

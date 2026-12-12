@@ -28,9 +28,13 @@ export interface TradingPosition {
   size: number;
   pnlText?: string;
   pnlPercent?: string;
+  /** Text color of the P&L segment (typically the host's profit/loss color). */
+  pnlColor?: string;
   color?: string;
   readOnly?: boolean;
   variant?: TradingLineVariant;
+  /** Anchor the pill just after the last bar rather than at the line start. */
+  anchorAfterLastBar?: boolean;
 }
 
 export interface TradingOrder {
@@ -47,6 +51,14 @@ export interface TradingOrder {
   readOnly?: boolean;
   draggable?: boolean;
   variant?: TradingLineVariant;
+  /** Line span as a fraction of the plot width measured from the right axis. */
+  extentFromRight?: number;
+  /** Cursor hint passthrough, for lines whose drag is host-specific. */
+  cursor?: string;
+  /** Id of a position or order whose pill this one stacks after horizontally. */
+  chainTo?: string;
+  /** Anchor the pill just after the last bar rather than at the line start. */
+  anchorAfterLastBar?: boolean;
 }
 
 export interface TradingTrade {
@@ -421,7 +433,7 @@ export class TradingController {
   }
 
   private _sig(o: PriceLineOptions): string {
-    return `${o.color}|${o.dashed}|${o.closeButton === true}|${o.cursor ?? ''}|${o.leftLabel !== undefined}|${o.badge ?? ''}|${o.qty ?? ''}`;
+    return `${o.color}|${o.dashed}|${o.closeButton === true}|${o.cursor ?? ''}|${o.leftLabel !== undefined}|${o.leftLabelColor ?? ''}|${o.badge ?? ''}|${o.qty ?? ''}`;
   }
 
   /** Info segment for a position: live P&L text (side/size live in badge/qty). */
@@ -442,7 +454,10 @@ export class TradingController {
       qty: lineOnly ? undefined : p.size,
       leftLabel: lineOnly ? undefined : this._positionPill(p),
       closeButton: !lineOnly && p.readOnly !== true,
-      extentFromRight: 0.3,
+      extentFromRight: 1,
+      leftLabelColor: p.pnlColor,
+      leftLabelBold: true,
+      anchorAfterLastBar: p.anchorAfterLastBar ?? true,
     } satisfies LooseOptional<PriceLineOptions> as PriceLineOptions; // a line-only position leaves its badge, size and pill undefined, which the line reads as absent
   }
 
@@ -462,8 +477,13 @@ export class TradingController {
       qty: lineOnly ? undefined : o.size,
       leftLabel: lineOnly || o.bracketRole !== undefined ? undefined : o.type.replace('_', ' ').toUpperCase(),
       closeButton: !lineOnly && o.readOnly !== true,
-      extentFromRight: 0.3,
-      cursor: draggable ? 'ns-resize' : undefined,
+      extentFromRight: o.extentFromRight ?? 1,
+      cursor: o.cursor ?? (draggable ? 'ns-resize' : undefined),
+      anchorAfterLastBar: o.anchorAfterLastBar ?? true,
+      chainGroup: o.chainTo !== undefined ? () => {
+        const ref = this._positions.get(o.chainTo!) ?? this._orders.get(o.chainTo!);
+        return ref !== undefined ? ref.line.groupMetrics() : null;
+      } : undefined,
     } satisfies LooseOptional<PriceLineOptions> as PriceLineOptions; // undefined parts read as absent, as for a position
   }
 
