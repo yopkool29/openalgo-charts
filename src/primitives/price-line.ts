@@ -61,6 +61,12 @@ export interface PriceLineOptions {
    * partial-width order line. Visible scales also carry a price tag.
    */
   extentFromRight?: number;
+  /**
+   * Length of the short line nub ending at the pill's left edge, in bar
+   * widths — only for lines anchored after the last bar. Default 5;
+   * 0 draws no nub at all. Bar units scale with the zoom naturally.
+   */
+  leftNubBars?: number;
   /** Draw a close (cancel) segment at the end of the pill group; hit-tests as `${id}::close`. */
   closeButton?: boolean;
   /** Stable id returned by hit-test (for click/drag routing). */
@@ -272,7 +278,9 @@ export class PriceLine implements IPrimitive {
     // at the pill's left edge plus the main part resuming at its right edge.
     // Without a pill the line is one continuous span, as before.
     const barW = Math.max(1, rc.timeScale.barSpacing || 6) * dpr;
-    const leftStartX = capLine ? Math.max(0, pillX - 5 * barW) : xStart;
+    const nubBars = this._opts.leftNubBars ?? 5;
+    const leftStartX = capLine
+      ? Math.max(0, pillX - Math.max(0, nubBars) * barW) : xStart;
     const spans: Array<[number, number]> = [];
     if (hasGroup) {
       if (pillX - leftStartX > 1) spans.push([leftStartX, pillX]);

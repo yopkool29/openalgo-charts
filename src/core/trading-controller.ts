@@ -30,6 +30,8 @@ export interface TradingPosition {
   pnlPercent?: string;
   /** Text color of the P&L segment (typically the host's profit/loss color). */
   pnlColor?: string;
+  /** Nub length left of the pill, in bar widths — see PriceLineOptions. */
+  leftNubBars?: number;
   color?: string;
   readOnly?: boolean;
   variant?: TradingLineVariant;
@@ -53,6 +55,8 @@ export interface TradingOrder {
   variant?: TradingLineVariant;
   /** Line span as a fraction of the plot width measured from the right axis. */
   extentFromRight?: number;
+  /** Nub length left of the pill, in bar widths — see PriceLineOptions. */
+  leftNubBars?: number;
   /** Cursor hint passthrough, for lines whose drag is host-specific. */
   cursor?: string;
   /** Id of a position or order whose pill this one stacks after horizontally. */
@@ -455,6 +459,7 @@ export class TradingController {
       leftLabel: lineOnly ? undefined : this._positionPill(p),
       closeButton: !lineOnly && p.readOnly !== true,
       extentFromRight: 1,
+      leftNubBars: p.leftNubBars,
       leftLabelColor: p.pnlColor,
       leftLabelBold: true,
       anchorAfterLastBar: p.anchorAfterLastBar ?? true,
@@ -478,6 +483,7 @@ export class TradingController {
       leftLabel: lineOnly || o.bracketRole !== undefined ? undefined : o.type.replace('_', ' ').toUpperCase(),
       closeButton: !lineOnly && o.readOnly !== true,
       extentFromRight: o.extentFromRight ?? 1,
+      leftNubBars: o.leftNubBars,
       cursor: o.cursor ?? (draggable ? 'ns-resize' : undefined),
       anchorAfterLastBar: o.anchorAfterLastBar ?? true,
       chainGroup: o.chainTo !== undefined ? () => {
