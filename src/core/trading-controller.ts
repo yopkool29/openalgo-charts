@@ -428,7 +428,12 @@ export class TradingController {
       const cur = map.get(entity.id);
       if (cur !== undefined && cur.sig === sig) {
         cur.entity = entity;
-        cur.line.setPrice(opts.price);
+        // Never reset the price of a line mid-drag: the user gesture owns
+        // it until drag end. A host pushing state in a live loop (several
+        // times a second) would otherwise pin the line to its pre-drag
+        // price — exactly where the ghost sits — and the whole gesture
+        // would render without any visual feedback.
+        if (!this._dragPrev.has(entity.id)) cur.line.setPrice(opts.price);
         if (opts.leftLabel !== undefined) cur.line.setLeftLabel(opts.leftLabel);
       } else {
         if (cur !== undefined) this._host.removePrimitive(cur.line);

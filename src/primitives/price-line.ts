@@ -299,6 +299,22 @@ export class PriceLine implements IPrimitive {
 
     ctx.save();
 
+    // drag aiming guide: while the user drags, a full-width dashed line at
+    // the live drag price. The shortened nub/pill geometry never reaches
+    // the candles left of the last bar, so without this guide the drop
+    // price cannot be aimed against the price action — and the crosshair
+    // is intentionally hidden by the chart while a primitive drag runs.
+    if (dragging) {
+      ctx.strokeStyle = withAlpha(color, 0.55);
+      ctx.lineWidth = Math.max(1, Math.round(dpr));
+      ctx.setLineDash([4 * dpr, 4 * dpr]);
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(rc.plotWidth * dpr, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
     // drag ghost: dimmed line at the pre-drag price (revert reference)
     if (this._ghostPrice !== null && dragging) {
       const gy = Math.round(rc.priceScale.priceToY(this._ghostPrice) * dpr) + 0.5;
