@@ -164,6 +164,10 @@ export class PriceLine implements IPrimitive {
     return this._group;
   }
 
+  /** Drawn horizontal spans in media px — the line never runs under the
+   *  pill, so hits outside the drawn spans must not grab it. */
+  private _lineSpansMedia: Array<[number, number]> = [];
+
   public zOrder(): ZOrder {
     return 'normal';
   }
@@ -192,66 +196,27 @@ export class PriceLine implements IPrimitive {
     const hovered = interactive && !dragging && (rc.hoverId === this._opts.id || rc.hoverId === `${this._opts.id}::close`);
     const closeHovered = rc.hoverId === `${this._opts.id}::close`;
 
-    ctx.save();
-
-    // drag ghost: dimmed line at the pre-drag price (revert reference)
-    if (this._ghostPrice !== null && dragging) {
-      const gy = Math.round(rc.priceScale.priceToY(this._ghostPrice) * dpr) + 0.5;
-      if (gy >= 0 && gy <= rc.plotHeight * dpr) {
-        ctx.strokeStyle = withAlpha(color, 0.35);
-        ctx.lineWidth = Math.max(1, Math.round(dpr));
-        ctx.setLineDash([2 * dpr, 3 * dpr]);
-        ctx.beginPath();
-        ctx.moveTo(xStart, gy);
-        ctx.lineTo(xEnd, gy);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
-    }
-
-    // soft emphasis halo while dragging (no shadowBlur: cheap wide stroke)
-    if (dragging) {
-      ctx.strokeStyle = withAlpha(color, 0.18);
-      ctx.lineWidth = Math.max(5 * dpr, Math.round(lineWidth * dpr) + 4 * dpr);
-      ctx.beginPath();
-      ctx.moveTo(xStart, y);
-      ctx.lineTo(xEnd, y);
-      ctx.stroke();
-    }
-
-    ctx.strokeStyle = hovered || dragging ? shade(color, 0.1) : color;
-    const baseW = Math.max(1, Math.round(lineWidth * dpr));
-    ctx.lineWidth = hovered || dragging ? baseW + Math.round(dpr) : baseW;
-    // `lineStyle` wins over `dashed`, which stays the fallback so a line built
-    // before the style existed still draws exactly as it did.
-    ctx.setLineDash(dashPattern(this._opts.lineStyle ?? (this._opts.dashed === true ? 'dashed' : 'solid'), dpr));
-    ctx.beginPath();
-    ctx.moveTo(xStart, y);
-    ctx.lineTo(xEnd, y);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    ctx.font = `500 ${11 * dpr}px system-ui, sans-serif`;
-    ctx.textBaseline = 'middle';
-    ctx.textAlign = 'left';
     const boxH = TAG_H * dpr;
     const padX = 6 * dpr;
     const r = 3 * dpr;
 
-    // Explicit columns confine only the axis tag; plot furniture stays put.
-    drawAxisTag(ctx, rc, y, this._opts.label ?? rc.priceScale.format(this._opts.price),
-      dragging || hovered ? shade(color, 0.12) : color, contrastText(color), boxH, false);
-
-    // segmented pill group on the line: [badge][qty][label][close]
+    // segmented pill group on the line: [badge][qty][label][close].
+    // Geometry is resolved BEFORE stroking the line: anchored after the last
+    // bar the pill is the line's end cap, so the line must stop at its left
+    // edge rather than show through the transparent-theme segments.
     const hasGroup = this._opts.badge !== undefined || this._opts.qty !== undefined ||
       (this._opts.leftLabel !== undefined && this._opts.leftLabel !== '') || this._opts.closeButton === true;
+    let segments: PillSegment[] = [];
+    let pillX = 0;
+    let pillRightX = 0;
+    let capLine = false;
+    let transparentBg = false;
     if (hasGroup) {
       // neutral "surface" segments: opaque so the line doesn't run through text
-      const transparentBg = rc.theme.background === 'transparent';
+      transparentBg = rc.theme.background === 'transparent';
       const surface = transparentBg ? withAlpha(color, 0.14) : rc.theme.background;
       const surfaceText = transparentBg ? rc.theme.axisText : contrastText(rc.theme.background);
       const border = withAlpha(rc.theme.axisText, hovered || dragging ? 0.75 : 0.5);
-      const segments: PillSegment[] = [];
       if (this._opts.badge !== undefined) {
         segments.push({
           text: this._opts.badge,
@@ -296,7 +261,79 @@ export class PriceLine implements IPrimitive {
         anchor = xStart + (extent === 1 ? 6 * dpr : 0);
       }
       const maxX = xEnd - totalW - 4 * dpr;
-      const pillX = Math.max(4 * dpr, Math.min(anchor, maxX));
+      pillX = Math.max(4 * dpr, Math.min(anchor, maxX));
+      // The after-last-bar anchor also earns the short nub left of the pill
+      // (~5 bars, a level hint near the price action): chained pills would
+      // splash theirs across the parent they follow, so theirs stays off.
+      capLine = chain === null && this._opts.anchorAfterLastBar === true;
+      pillRightX = pillX + totalW;
+    }
+    // Never under the pill, on any geometry: the line is a left part ending
+    // at the pill's left edge plus the main part resuming at its right edge.
+    // Without a pill the line is one continuous span, as before.
+    const barW = Math.max(1, rc.timeScale.barSpacing || 6) * dpr;
+    const leftStartX = capLine ? Math.max(0, pillX - 5 * barW) : xStart;
+    const spans: Array<[number, number]> = [];
+    if (hasGroup) {
+      if (pillX - leftStartX > 1) spans.push([leftStartX, pillX]);
+      if (xEnd - pillRightX > 1) spans.push([pillRightX, xEnd]);
+    } else {
+      spans.push([xStart, xEnd]);
+    }
+    this._lineSpansMedia = spans.map(([a, b]) => [a / dpr, b / dpr]);
+
+    ctx.save();
+
+    // drag ghost: dimmed line at the pre-drag price (revert reference)
+    if (this._ghostPrice !== null && dragging) {
+      const gy = Math.round(rc.priceScale.priceToY(this._ghostPrice) * dpr) + 0.5;
+      if (gy >= 0 && gy <= rc.plotHeight * dpr) {
+        ctx.strokeStyle = withAlpha(color, 0.35);
+        ctx.lineWidth = Math.max(1, Math.round(dpr));
+        ctx.setLineDash([2 * dpr, 3 * dpr]);
+        ctx.beginPath();
+        ctx.moveTo(leftStartX, gy);
+        ctx.lineTo(xEnd, gy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
+    // soft emphasis halo while dragging (no shadowBlur: cheap wide stroke)
+    if (dragging) {
+      ctx.strokeStyle = withAlpha(color, 0.18);
+      ctx.lineWidth = Math.max(5 * dpr, Math.round(lineWidth * dpr) + 4 * dpr);
+      for (const [a, b] of spans) {
+        ctx.beginPath();
+        ctx.moveTo(a, y);
+        ctx.lineTo(b, y);
+        ctx.stroke();
+      }
+    }
+
+    ctx.strokeStyle = hovered || dragging ? shade(color, 0.1) : color;
+    const baseW = Math.max(1, Math.round(lineWidth * dpr));
+    ctx.lineWidth = hovered || dragging ? baseW + Math.round(dpr) : baseW;
+    // `lineStyle` wins over `dashed`, which stays the fallback so a line built
+    // before the style existed still draws exactly as it did.
+    ctx.setLineDash(dashPattern(this._opts.lineStyle ?? (this._opts.dashed === true ? 'dashed' : 'solid'), dpr));
+    for (const [a, b] of spans) {
+      ctx.beginPath();
+      ctx.moveTo(a, y);
+      ctx.lineTo(b, y);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    ctx.font = `500 ${11 * dpr}px system-ui, sans-serif`;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+
+    // Explicit columns confine only the axis tag; plot furniture stays put.
+    drawAxisTag(ctx, rc, y, this._opts.label ?? rc.priceScale.format(this._opts.price),
+      dragging || hovered ? shade(color, 0.12) : color, contrastText(color), boxH, false);
+
+    if (hasGroup) {
       this._group = drawPillGroup(ctx, pillX, y, segments, {
         height: boxH, padX, radius: r, gap: GAP * dpr, backplate: transparentBg ? undefined : rc.theme.background, dpr,
       });
@@ -321,6 +358,10 @@ export class PriceLine implements IPrimitive {
       return { externalId: this._opts.id, zOrder: 'normal', distance: 0, cursor: this._opts.cursor } satisfies LooseOptional<PrimitiveHit> as PrimitiveHit;
     }
     if (distance > 4) return null;
+    // Where the line is not drawn (under the pill, past its spans) it must
+    // not grab either — the pill's own hit covers its box already.
+    if (this._lineSpansMedia.length > 0
+      && !this._lineSpansMedia.some(([a, b]) => x >= a - 2 && x <= b + 2)) return null;
     return { externalId: this._opts.id, zOrder: 'normal', distance, cursor: this._opts.cursor } satisfies LooseOptional<PrimitiveHit> as PrimitiveHit;
   }
 }
