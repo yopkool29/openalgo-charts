@@ -443,7 +443,7 @@ export class TradingController {
   }
 
   private _sig(o: PriceLineOptions): string {
-    return `${o.color}|${o.dashed}|${o.closeButton === true}|${o.cursor ?? ''}|${o.leftLabel !== undefined}|${o.leftLabelColor ?? ''}|${o.badge ?? ''}|${o.qty ?? ''}`;
+    return `${o.color}|${o.dashed}|${o.closeButton === true}|${o.cursor ?? ''}|${o.leftLabel !== undefined}|${o.leftLabelColor ?? ''}|${o.badge ?? ''}|${o.qty ?? ''}|${o.lineWidth ?? ''}|${o.leftNubBars ?? ''}|${o.pillGapBars ?? ''}|${o.extentFromRight ?? ''}`;
   }
 
   /** Info segment for a position: live P&L text (side/size live in badge/qty). */
