@@ -32,6 +32,8 @@ export interface TradingPosition {
   pnlColor?: string;
   /** Nub length left of the pill, in bar widths — see PriceLineOptions. */
   leftNubBars?: number;
+  /** Line thickness in px — defaults to 1, same as order lines. */
+  lineWidth?: number;
   color?: string;
   readOnly?: boolean;
   variant?: TradingLineVariant;
@@ -451,7 +453,7 @@ export class TradingController {
     return {
       price: p.entryPrice,
       color: p.color ?? (p.side === 'long' ? this._colors.long : this._colors.short),
-      lineWidth: 2,
+      lineWidth: p.lineWidth ?? 1,
       dashed: false,
       id: `pos:${p.id}`,
       badge: lineOnly ? undefined : p.side.toUpperCase(),
