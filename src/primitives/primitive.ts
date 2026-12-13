@@ -107,6 +107,14 @@ export interface IPrimitive {
   /** Layer order vs series: 'bottom' (behind), 'normal' (over), 'top' (overlay). */
   zOrder(): ZOrder;
   draw(ctx: CanvasRenderingContext2D, rc: PrimitiveRenderContext): void;
+  /**
+   * Optional: second paint pass, run after EVERY normal-layer primitive's
+   * `draw` on the base canvas. For furniture that must sit over sibling
+   * primitives rather than in insertion order — a price line's pill group,
+   * which another line at a nearby level would otherwise stroke through.
+   * Geometry belongs in `draw` as usual; only the late paint moves here.
+   */
+  drawLate?(ctx: CanvasRenderingContext2D, rc: PrimitiveRenderContext): void;
   /** Optional: expand the pane's autoscale range so this primitive isn't clipped. */
   autoscaleInfo?(): { min: number; max: number } | null;
   /**

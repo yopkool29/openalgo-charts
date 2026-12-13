@@ -95,8 +95,9 @@ describe('PriceLine primitive', () => {
     expect(full.rec.ops.find((o) => o.type === 'moveTo')!.args[0]).toBe(0); // full width
 
     const partial = makeCtx();
-    new PriceLine({ price: 50, color: '#fff', lineWidth: 1, dashed: false, id: 'b', extentFromRight: 0.3, leftLabel: 'BUY 100 LIMIT' })
-      .draw(partial.ctx, rc);
+    const leg = new PriceLine({ price: 50, color: '#fff', lineWidth: 1, dashed: false, id: 'b', extentFromRight: 0.3, leftLabel: 'BUY 100 LIMIT' });
+    leg.draw(partial.ctx, rc);
+    leg.drawLate(partial.ctx, rc); // the pane paints pills in a second pass
     expect(partial.rec.ops.find((o) => o.type === 'moveTo')!.args[0]).toBe(420); // 600 * (1 - 0.3)
     expect(partial.rec.count('fillRect')).toBe(1); // right price tag
     expect(partial.rec.count('roundRect')).toBe(2); // group backplate + label segment
@@ -105,7 +106,9 @@ describe('PriceLine primitive', () => {
   it('closeButton hit-tests as a click on the close segment; the rest of the line drags', () => {
     const { rc } = makeRc(); // plotWidth 600
     const pl = new PriceLine({ price: 50, color: '#fff', lineWidth: 1, dashed: false, id: 'order:7', cursor: 'ns-resize', closeButton: true });
-    pl.draw(makeCtx().ctx, rc); // draw records the pill-group geometry
+    const hc = makeCtx();
+    pl.draw(hc.ctx, rc);
+    pl.drawLate(hc.ctx, rc); // the pill-group geometry lands in the pane's late pass
     const yAt50 = rc.priceScale.priceToY(50);
     const close = pl.hitTest(16, yAt50, rc); // inside the close segment (group starts at x=6, the close segment is 20 wide)
     expect(close!.externalId).toBe('order:7::close');

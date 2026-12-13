@@ -100,18 +100,26 @@ describe('PriceLine visual states', () => {
 
   it('renders a segment per structured field: [badge][qty][label][close]', () => {
     const all = makeCtx();
-    new PriceLine({ ...opts, badge: 'BUY', qty: 10, leftLabel: 'LIMIT' }).draw(all.ctx, makeRc());
+    const allLine = new PriceLine({ ...opts, badge: 'BUY', qty: 10, leftLabel: 'LIMIT' });
+    allLine.draw(all.ctx, makeRc());
+    allLine.drawLate(all.ctx, makeRc()); // pills paint in the pane's second pass
     expect(all.rec.count('roundRect')).toBe(5); // backplate + 4 segments
     const bare = makeCtx();
-    new PriceLine({ ...opts, leftLabel: undefined }).draw(bare.ctx, makeRc());
+    const bareLine = new PriceLine({ ...opts, leftLabel: undefined });
+    bareLine.draw(bare.ctx, makeRc());
+    bareLine.drawLate(bare.ctx, makeRc());
     expect(bare.rec.count('roundRect')).toBe(2); // backplate + close only
   });
 
   it('fills the cancel button solid when its hit zone is hovered', () => {
     const idle = makeCtx();
-    new PriceLine({ ...opts }).draw(idle.ctx, makeRc());
+    const idleLine = new PriceLine({ ...opts });
+    idleLine.draw(idle.ctx, makeRc());
+    idleLine.drawLate(idle.ctx, makeRc()); // pills paint in the pane's second pass
     const hot = makeCtx();
-    new PriceLine({ ...opts }).draw(hot.ctx, makeRc({ hoverId: 'ord1::close' }));
+    const hotLine = new PriceLine({ ...opts });
+    hotLine.draw(hot.ctx, makeRc({ hoverId: 'ord1::close' }));
+    hotLine.drawLate(hot.ctx, makeRc({ hoverId: 'ord1::close' }));
     // the close box is the LAST fill (drawn after the left pill)
     const closeFill = (ops: typeof idle.rec.ops): string => {
       const fills = ops.filter((o) => o.type === 'fill');
@@ -124,7 +132,9 @@ describe('PriceLine visual states', () => {
   it('routes the close segment as a close click and the rest of the group as a drag', () => {
     const rc = makeRc();
     const pl = new PriceLine({ ...opts }); // extentFromRight 0.3: group starts at x=420
-    pl.draw(makeCtx().ctx, rc);
+    const hc = makeCtx();
+    pl.draw(hc.ctx, rc);
+    pl.drawLate(hc.ctx, rc); // the pill-group geometry lands in the pane's late pass
     const y = rc.priceScale.priceToY(100);
     // fake-ctx measureText = 6px/char: label 'BUY 10 LIMIT' 72+12 pad, so the close segment spans 506..526
     expect(pl.hitTest(510, y, rc)!.externalId).toBe('ord1::close');

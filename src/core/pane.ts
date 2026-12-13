@@ -195,6 +195,20 @@ function drawPrimitive(p: IPrimitive, g: CanvasRenderingContext2D, rc: Primitive
   }
 }
 
+/** `drawPrimitive` for the late pass: same save/restore balance and fault containment. */
+function drawPrimitiveLate(p: IPrimitive, g: CanvasRenderingContext2D, rc: PrimitiveRenderContext): void {
+  if (p.drawLate === undefined) return;
+  const { save, restore } = g;
+  let open = 0;
+  save.call(g);
+  g.save = (): void => { open++; save.call(g); };
+  g.restore = (): void => { if (open > 0) { open--; restore.call(g); } };
+  try { p.drawLate(g, rc); } catch (error) { fault(p, error); } finally {
+    g.save = save; g.restore = restore;
+    for (; open >= 0; open--) restore.call(g);
+  }
+}
+
 /**
  * Scratch for the pane's visible-bar walks and its level-of-detail request, so
  * a frame allocates nothing per bar or per series for them. Shared by every
@@ -1198,6 +1212,17 @@ export class Pane {
 
     // normal-layer primitives (price lines, markers, events) draw over series
     for (const p of live) if (p.zOrder() === 'normal' && !slotted?.has(p)) drawPrimitive(p, g, this._boundPrimitiveContext(p, prc, ctx));
+    // Late pass: pill furniture over EVERY normal primitive, never in
+    // insertion order — a line at a nearby level otherwise strokes through
+    // another line's pill (insertion decides arbitrarily per pair).
+    for (const p of live) {
+      // Toute primitive peinte sur CE canvas (base) — zOrder top exclu, elle
+      // peint dans paintTop. La consommation est unitaire chez PriceLine
+      // (`_late` null après usage) : une primitive qui n'a pas peint ici ne
+      // peint rien dans cette passe.
+      if (p.zOrder() === 'top' || p.drawLate === undefined) continue;
+      drawPrimitiveLate(p, g, this._boundPrimitiveContext(p, prc, ctx));
+    }
 
     // The readout tag goes on after them: where the market is now outranks a
     // level's tag (AXIS_LABEL_PRIORITY), so a price line crossing it, a
@@ -1412,6 +1437,12 @@ export class Pane {
     // every pointer move, and a drawing's series layers are not top primitives.
     const slotted = this._stackAbove.size === 0 ? null : this._slotted(live.filter(p => p.zOrder() === 'top' && this._stackAbove.has(p)), ctx);
     for (const p of live) if (p.zOrder() === 'top' && !slotted?.has(p)) drawPrimitive(p, g, this._boundPrimitiveContext(p, prc, ctx));
+    // Même passe tardive qu'en base: le pill d'une ligne top (alertes) passe
+    // au-dessus de toute ligne peinte sur ce canvas.
+    for (const p of live) {
+      if (p.zOrder() !== 'top' || p.drawLate === undefined) continue;
+      drawPrimitiveLate(p, g, this._boundPrimitiveContext(p, prc, ctx));
+    }
     if (cross !== null) {
       const style = resolveCrosshairStyle(ctx.theme, ctx.canvasOptions?.crosshair, dpr);
       // A strip has no plot to cross; its time tag below still follows the pointer.

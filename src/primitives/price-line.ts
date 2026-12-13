@@ -116,6 +116,7 @@ export class PriceLine implements IPrimitive {
   private _ghostPrice: number | null = null;
   /** Pill-group geometry from the last draw (media px) for hit-testing. */
   private _group: { x0: number; x1: number; closeX0: number } | null = null;
+  private _late: { pillX: number; y: number; segments: PillSegment[]; boxH: number; padX: number; r: number; transparentBg: boolean; dpr: number } | null = null;
 
   public constructor(opts: PriceLineOptions) {
     this._opts = opts;
@@ -191,6 +192,7 @@ export class PriceLine implements IPrimitive {
 
   public draw(ctx: CanvasRenderingContext2D, rc: PrimitiveRenderContext): void {
     this._group = null;
+    this._late = null;
     const y = Math.round(rc.priceScale.priceToY(this._opts.price) * rc.dpr) + 0.5;
     // The stroke's half-pixel offset must not discard a left tag at the lower edge.
     const tagY = rc.priceAxisSide === 'left' ? y - 0.5 : y;
@@ -365,11 +367,26 @@ export class PriceLine implements IPrimitive {
       dragging || hovered ? shade(color, 0.12) : color, contrastText(color), boxH, false);
 
     if (hasGroup) {
-      this._group = drawPillGroup(ctx, pillX, y, segments, {
-        height: boxH, padX, radius: r, gap: GAP * dpr, backplate: transparentBg ? undefined : rc.theme.background, dpr,
-      });
+      this._late = { pillX, y, segments, boxH, padX, r,
+                     transparentBg, dpr };
     }
     ctx.restore();
+  }
+
+  /**
+   * Pill group painted in the pane's late pass, over EVERY normal
+   * primitive — a sibling line at a nearby level stroking through the
+   * pill was insertion-order luck before. The geometry is the one `draw`
+   * just resolved; the hit boxes read `_group`, refreshed here each frame.
+   */
+  public drawLate(ctx: CanvasRenderingContext2D, rc: PrimitiveRenderContext): void {
+    const late = this._late;
+    this._late = null;
+    if (!late) return;
+    this._group = drawPillGroup(ctx, late.pillX, late.y, late.segments, {
+      height: late.boxH, padX: late.padX, radius: late.r, gap: GAP * late.dpr,
+      backplate: late.transparentBg ? undefined : rc.theme.background, dpr: late.dpr,
+    });
   }
 
   public hitTest(x: number, y: number, rc: PrimitiveRenderContext): PrimitiveHit | null {

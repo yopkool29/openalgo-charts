@@ -200,6 +200,7 @@ describe('price-line axis placement', () => {
       public override measureText(text: string) { return { width: text.length * Number(this.font.split(' ').find(part => part.endsWith('px'))?.slice(0, -2) ?? 10) * 0.6 }; }
     }
     const recorder = new FontContext(); line.draw(recorder as unknown as CanvasRenderingContext2D, rc);
+    line.drawLate(recorder as unknown as CanvasRenderingContext2D, rc); // pills paint in the pane's second pass
     const tag = recorder.ops.find(op => op.type === 'fillRect')!;
     expect(tag.args[0]).toBeGreaterThanOrEqual(-70 * dpr);
     expect(tag.args[0] + tag.args[2]).toBeLessThanOrEqual(0);
@@ -218,6 +219,7 @@ describe('price-line axis placement', () => {
       const rc: PrimitiveRenderContext = { ...context, priceScale: pane.scaleFor('left'), priceAxisSide: side,
         priceAxisWidth: 0, plotWidth: 600, plotHeight: 400 };
       const recorder = new RecordingContext(); line.draw(recorder as unknown as CanvasRenderingContext2D, rc);
+      line.drawLate(recorder as unknown as CanvasRenderingContext2D, rc); // pills paint in the pane's second pass
       expect(recorder.ops.filter(op => op.type === 'fillRect')).toEqual([]);
       expect(recorder.ops.some(op => op.text === 'LEVEL')).toBe(true);
       expect(recorder.ops.some(op => op.type === 'stroke')).toBe(true);
