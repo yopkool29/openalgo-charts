@@ -3,23 +3,31 @@ import { TradingController, TradeMarkersPrimitive } from '../src/core/trading-co
 import type { TradingHost } from '../src/core/trading-controller';
 import { PriceLine } from '../src/primitives/price-line';
 import type { IPrimitive } from '../src/primitives/primitive';
+import type { ChartEventMap } from '../src/core/chart-events';
 
 function fakeHost() {
   const added: IPrimitive[] = [];
   let clickCb: (id: string) => void = () => {};
   let dragCb: (id: string, p: number) => void = () => {};
   let dragEndCb: (id: string, p: number) => void = () => {};
+  let dragCancelCb: (event: ChartEventMap['drag:cancel']) => void = () => {};
   const host: TradingHost = {
     addPrimitive: (p) => { added.push(p); },
     removePrimitive: (p) => { const i = added.indexOf(p); if (i >= 0) added.splice(i, 1); },
     subscribeClick: (cb) => { clickCb = cb; },
     subscribeDrag: (onDrag, onEnd) => { dragCb = onDrag; if (onEnd) dragEndCb = onEnd; },
+    on: (event, cb) => {
+      if (event === 'drag:cancel') dragCancelCb = cb;
+      return () => {};
+    },
   };
   return {
     host, added,
     click: (id: string) => clickCb(id),
     drag: (id: string, p: number) => dragCb(id, p),
     dragEnd: (id: string, p: number) => dragEndCb(id, p),
+    dragCancel: (id: string, reason: ChartEventMap['drag:cancel']['reason']) =>
+      dragCancelCb({ id, paneIndex: 0, reason }),
     lines: () => added.filter((p): p is PriceLine => p instanceof PriceLine),
   };
 }
@@ -42,6 +50,7 @@ describe('TradingController', () => {
     expect(ord.qty).toBe(0.5);
     expect(ord.leftLabel).toBe('LIMIT');
     expect(ord.cursor).toBe('ns-resize'); // draggable by default
+    expect(ord.cancelOnEscape).toBe(true);
   });
 
   it('emits close / cancel on the x button', () => {
@@ -71,6 +80,24 @@ describe('TradingController', () => {
     h.dragEnd('ord:o1', 106);
     expect(onModify).toHaveBeenCalledWith({ orderId: 'o1', newPrice: 106, previousPrice: 100 });
     expect(tc.getOrders()[0].price).toBe(106); // optimistic update
+  });
+
+  it('restores the order preview when Escape cancels a drag', () => {
+    const h = fakeHost();
+    const tc = new TradingController(h.host);
+    const onModify = vi.fn();
+    tc.on('trading:order_modify', onModify);
+    tc.setOrders([{ id: 'o1', type: 'limit', side: 'buy', price: 100, size: 1 }]);
+    const line = h.lines()[0];
+
+    h.drag('ord:o1', 105);
+    expect(line.options().price).toBe(105);
+    h.dragCancel('ord:o1', 'escape');
+
+    expect(line.options().price).toBe(100);
+    expect(line.options().leftLabel).toBe('LIMIT');
+    expect(tc.getOrders()[0].price).toBe(100);
+    expect(onModify).not.toHaveBeenCalled();
   });
 
   it('replaces on setOrders and removes bracket children with the parent', () => {

@@ -79,6 +79,8 @@ export interface PriceLineOptions {
   id: string;
   /** Cursor hint when hovered (e.g. 'ns-resize' for draggable lines). */
   cursor?: string;
+  /** Opt in to Escape cancellation; the host must restore any drag preview. */
+  cancelOnEscape?: boolean;
 }
 
 /**
@@ -403,13 +405,20 @@ export class PriceLine implements IPrimitive {
       if (this._opts.closeButton && x >= g.closeX0) {
         return { externalId: `${this._opts.id}::close`, zOrder: 'normal', distance: 0, cursor: 'pointer' };
       }
-      return { externalId: this._opts.id, zOrder: 'normal', distance: 0, cursor: this._opts.cursor } satisfies LooseOptional<PrimitiveHit> as PrimitiveHit;
+      return {
+        externalId: this._opts.id, zOrder: 'normal', distance: 0,
+        cursor: this._opts.cursor,
+        ...(this._opts.cancelOnEscape === true ? { cancelOnEscape: true } : {}),
+      } satisfies LooseOptional<PrimitiveHit> as PrimitiveHit;
     }
     if (distance > 4) return null;
     // Where the line is not drawn (under the pill, past its spans) it must
     // not grab either — the pill's own hit covers its box already.
     if (this._lineSpansMedia.length > 0
       && !this._lineSpansMedia.some(([a, b]) => x >= a - 2 && x <= b + 2)) return null;
-    return { externalId: this._opts.id, zOrder: 'normal', distance, cursor: this._opts.cursor } satisfies LooseOptional<PrimitiveHit> as PrimitiveHit;
+    return {
+      externalId: this._opts.id, zOrder: 'normal', distance, cursor: this._opts.cursor,
+      ...(this._opts.cancelOnEscape === true ? { cancelOnEscape: true } : {}),
+    } satisfies LooseOptional<PrimitiveHit> as PrimitiveHit;
   }
 }

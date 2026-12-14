@@ -19,7 +19,7 @@ your app  <------------ 'trading:order_modify' | 'trading:order_cancel' --------
     '-> broker REST/WS -> (broker confirms) -> chart.trading.syncState(fresh state)
 ```
 
-The chart applies one optimistic write on drag end (`order.price` is updated locally so the line does not snap back mid-frame). Everything else is yours. If the broker rejects, push the previous state back with `setOrders(...)` and the line reverts.
+The chart applies one optimistic write on drag end (`order.price` is updated locally so the line does not snap back mid-frame). Escape during a draggable order or bracket line restores its pre-drag preview and emits no modify event. Everything else is yours. If the broker rejects, push the previous state back with `setOrders(...)` and the line reverts.
 
 ## Accessor
 

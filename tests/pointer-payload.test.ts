@@ -406,7 +406,7 @@ describe('primitive drag lifecycle', () => {
     expect(cancelled).toEqual([{ id: 'grip', paneIndex: 0, reason: 'pinch' }]);
   });
 
-  it('Escape cancels an active drag even with shortcuts disabled and consumes its release', () => {
+  it('Escape cancels an active drag even when focus stayed in an input', () => {
     const { chart, h } = makeChart();
     chart.addPrimitive({ ...grip, hitTest: () => ({ ...grip.hitTest!(0, 0, {} as never)!, cancelOnEscape: true }) }, 0);
     const events: string[] = [];
@@ -414,9 +414,14 @@ describe('primitive drag lifecycle', () => {
     chart.on('drag:end', () => events.push('end'));
     chart.on('click', () => events.push('click'));
     h._onPointerDown(press(400, 300));
-    h._onKeyDown({ key: 'Escape', target: null, preventDefault() {} });
+    let stopped = false;
+    h._onKeyDown({
+      key: 'Escape', target: { tagName: 'INPUT' }, preventDefault() {},
+      stopPropagation() { stopped = true; },
+    });
     h._onPointerUp(release(400, 300));
     expect(events).toEqual(['cancel']);
+    expect(stopped).toBe(true);
     h._onPointerDown(press(400, 300));
     h._onPointerUp(release(400, 300));
     expect(events).toEqual(['cancel', 'end', 'click']);

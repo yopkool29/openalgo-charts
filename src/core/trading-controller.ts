@@ -129,6 +129,8 @@ export interface TradingHost {
   removePrimitive(p: IPrimitive): void;
   subscribeClick(cb: (externalId: string) => void): void;
   subscribeDrag(onDrag: (externalId: string, price: number) => void, onDragEnd?: (externalId: string, price: number) => void): void;
+  /** Optional chart bus subscription for restoring Escape-cancelled previews. */
+  on?(event: 'drag:cancel', cb: (payload: ChartEventMap['drag:cancel']) => void): () => void;
   /** Optional: route trading events onto the chart's unified `chart.on(...)` bus. */
   emit?(event: string, payload: unknown): void;
   /**
@@ -280,6 +282,7 @@ export class TradingController {
       (externalId, price) => this._onDrag(externalId, price),
       (externalId, price) => this._onDragEnd(externalId, price),
     );
+    host.on?.('drag:cancel', (event) => this._onDragCancel(event.id, event.reason));
   }
 
   // ── events ────────────────────────────────────────────────────────────────
@@ -448,7 +451,7 @@ export class TradingController {
   }
 
   private _sig(o: PriceLineOptions): string {
-    return `${o.color}|${o.dashed}|${o.closeButton === true}|${o.cursor ?? ''}|${o.leftLabel !== undefined}|${o.leftLabelColor ?? ''}|${o.badge ?? ''}|${o.qty ?? ''}|${o.lineWidth ?? ''}|${o.leftNubBars ?? ''}|${o.pillGapBars ?? ''}|${o.extentFromRight ?? ''}`;
+    return `${o.color}|${o.dashed}|${o.closeButton === true}|${o.cursor ?? ''}|${o.cancelOnEscape === true}|${o.leftLabel !== undefined}|${o.leftLabelColor ?? ''}|${o.badge ?? ''}|${o.qty ?? ''}|${o.lineWidth ?? ''}|${o.leftNubBars ?? ''}|${o.pillGapBars ?? ''}|${o.extentFromRight ?? ''}`;
   }
 
   /** Info segment for a position: live P&L text (side/size live in badge/qty). */
@@ -481,6 +484,7 @@ export class TradingController {
   private _orderOpts(o: TradingOrder): PriceLineOptions {
     const lineOnly = o.variant === 'line-only';
     const draggable = !lineOnly && (o.draggable ?? o.readOnly !== true);
+    const cursor = o.cursor ?? (draggable ? 'ns-resize' : undefined);
     const color = o.color ?? (o.bracketRole === 'tp' ? this._colors.tp
       : o.bracketRole === 'sl' ? this._colors.sl
         : this._colors.order);
@@ -497,7 +501,8 @@ export class TradingController {
       extentFromRight: o.extentFromRight ?? 1,
       leftNubBars: o.leftNubBars,
       pillGapBars: o.pillGapBars,
-      cursor: o.cursor ?? (draggable ? 'ns-resize' : undefined),
+      cursor,
+      cancelOnEscape: cursor === 'ns-resize',
       anchorAfterLastBar: o.anchorAfterLastBar ?? true,
       chainGroup: o.chainTo !== undefined ? () => {
         const ref = this._positions.get(o.chainTo!) ?? this._orders.get(o.chainTo!);
@@ -540,6 +545,17 @@ export class TradingController {
       cur.line.setDragGhost(cur.entity.price); // dimmed pre-drag reference line
     }
     cur.line.setPrice(price);
+  }
+
+  private _onDragCancel(externalId: string, reason: ChartEventMap['drag:cancel']['reason']): void {
+    if (reason !== 'escape' || !externalId.startsWith('ord:')) return;
+    const id = externalId.slice(4);
+    const previousPrice = this._dragPrev.get(id);
+    this._dragPrev.delete(id);
+    const cur = this._orders.get(id);
+    if (cur === undefined || previousPrice === undefined) return;
+    cur.line.setDragGhost(null);
+    cur.line.setPrice(previousPrice);
   }
 
   private _onDragEnd(externalId: string, raw: number): void {

@@ -53,6 +53,7 @@ describe('PriceLine primitive', () => {
     const yAt50 = rc.priceScale.priceToY(50);
     expect(pl.hitTest(100, yAt50, rc)!.externalId).toBe('order1');
     expect(pl.hitTest(100, yAt50, rc)!.cursor).toBe('ns-resize');
+    expect(pl.hitTest(100, yAt50, rc)!.cancelOnEscape).toBeUndefined();
     expect(pl.hitTest(100, yAt50 + 20, rc)).toBeNull(); // far away
   });
 
@@ -105,7 +106,7 @@ describe('PriceLine primitive', () => {
 
   it('closeButton hit-tests as a click on the close segment; the rest of the line drags', () => {
     const { rc } = makeRc(); // plotWidth 600
-    const pl = new PriceLine({ price: 50, color: '#fff', lineWidth: 1, dashed: false, id: 'order:7', cursor: 'ns-resize', closeButton: true });
+    const pl = new PriceLine({ price: 50, color: '#fff', lineWidth: 1, dashed: false, id: 'order:7', cursor: 'ns-resize', closeButton: true, cancelOnEscape: true });
     const hc = makeCtx();
     pl.draw(hc.ctx, rc);
     pl.drawLate(hc.ctx, rc); // the pill-group geometry lands in the pane's late pass
@@ -113,9 +114,11 @@ describe('PriceLine primitive', () => {
     const close = pl.hitTest(16, yAt50, rc); // inside the close segment (group starts at x=6, the close segment is 20 wide)
     expect(close!.externalId).toBe('order:7::close');
     expect(close!.cursor).toBe('pointer'); // click, not drag
+    expect(close!.cancelOnEscape).toBeUndefined();
     const drag = pl.hitTest(120, yAt50, rc); // elsewhere on the line
     expect(drag!.externalId).toBe('order:7');
     expect(drag!.cursor).toBe('ns-resize');
+    expect(drag!.cancelOnEscape).toBe(true);
   });
 
   it('setLeftLabel updates the tag + repaints', () => {

@@ -1213,8 +1213,8 @@ export class ChartInput {
 
   public _onKeyDown(e: KeyboardEvent): void {
     this._unfreezeOverlay();
-    // Opt-in drafts own Escape without stranding legacy consumers that require a release.
-    if (e.key === 'Escape' && this._dragCancelOnEscape && this._dragId !== null && !ShortcutManager.shouldIgnore(e.target)) {
+    // An active chart gesture owns Escape even if focus stayed in a form field.
+    if (e.key === 'Escape' && this._dragCancelOnEscape && this._dragId !== null) {
       this._cancelPrimitiveDrag('escape');
       this._dragId = null;
       this._dragPriceScale = null;
@@ -1225,6 +1225,7 @@ export class ChartInput {
       this._setHover(null);
       this._host.invalidate((m) => m.invalidateGlobal(InvalidationLevel.Light));
       e.preventDefault();
+      e.stopPropagation();
       return;
     }
     const sc = this._host._shortcuts;
