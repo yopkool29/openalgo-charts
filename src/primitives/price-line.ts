@@ -395,11 +395,16 @@ export class PriceLine implements IPrimitive {
     if (x < 0 || x > rc.plotWidth) return null;
     const lineY = rc.priceScale.priceToY(this._opts.price);
     const distance = Math.abs(y - lineY);
+    const interactive = this._opts.cursor !== undefined || this._opts.closeButton === true;
     // An unset cursor goes out as undefined below, which the pane reads as no cursor.
     // Inside the pill group (segment boxes are taller than the 4px line zone):
     // the close segment routes as a click, the rest of the group drags the line.
+    // A pill on a non-interactive line (no cursor, no close button) is pure
+    // decoration: it must not claim the box — reporting distance 0 for a pill
+    // that follows the pointer (an order preview line) starved every nearby
+    // draggable line of the press.
     const g = this._group;
-    if (g !== null && distance <= TAG_H / 2 + 1 && x >= g.x0 && x <= g.x1) {
+    if (g !== null && interactive && distance <= TAG_H / 2 + 1 && x >= g.x0 && x <= g.x1) {
       // A pill hit reports zero distance: where a leg's pill overlaps a nearby
       // line the pill is the bigger, more precise target and must win the tie.
       if (this._opts.closeButton && x >= g.closeX0) {
