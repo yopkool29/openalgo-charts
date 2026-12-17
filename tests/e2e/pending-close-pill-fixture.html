@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pending close pill fixture</title>
+  <style>
+    html, body, #chart { width: 100%; height: 100%; margin: 0; background: #0d0e12; }
+  </style>
+</head>
+<body>
+  <div id="chart"></div>
+  <script type="module">
+    import { createChart, darkTheme, PriceLine } from '/dist/openalgo-charts.mjs';
+
+    const host = document.getElementById('chart');
+    const chart = createChart(host, { theme: darkTheme, timeNavigator: false });
+    chart.applySize(window.innerWidth, window.innerHeight);
+    chart.addSeries('candlestick').setData(Array.from({ length: 80 }, (_, i) => {
+      const close = 100 + Math.sin(i / 5) * 0.8;
+      return {
+        time: 1735689600 + i * 60,
+        open: close - 0.15,
+        high: close + 0.25,
+        low: close - 0.25,
+        close,
+        volume: 1000,
+      };
+    }));
+    chart.timeScale.setBarSpacing(8);
+    chart.setVisibleLogicalRange({ from: 0, to: 84 });
+    chart.panes()[0].priceScale.setFixedRange({ min: 98, max: 102 });
+
+    const setPending = pendingClose => chart.trading.setPositions([{
+      id: 'position',
+      side: 'long',
+      entryPrice: 100,
+      size: 2,
+      pnlText: 'Net: +12.00',
+      pnlColor: '#16a34a',
+      pendingClose,
+    }]);
+    setPending(new URLSearchParams(location.search).get('pending') === '1');
+    let closeRequests = 0;
+    chart.trading.on('trading:position_close', () => {
+      closeRequests++;
+      setPending(true);
+    });
+
+    let baseline;
+    let baselineLine;
+    const closePoint = () => {
+      const line = chart.panes()[0].primitives().find(primitive =>
+        primitive instanceof PriceLine && primitive.options().id === 'pos:position');
+      const group = line.groupMetrics();
+      return { x: (group.closeX0 + group.x1) / 2, y: chart.priceToCoordinate(100, 0) };
+    };
+    const point = () => {
+      const canvas = host.querySelector('canvas');
+      const ratio = canvas.width / host.clientWidth;
+      const x = Math.floor((chart.timeScale.width - 2) * ratio);
+      const y = Math.floor(chart.priceToCoordinate(100, 0) * ratio);
+      const data = canvas.getContext('2d', { willReadFrequently: true }).getImageData(
+        0, 0, canvas.width, canvas.height,
+      ).data;
+      const offset = (y * canvas.width + x) * 4;
+      return { data, line: Array.from(data.slice(offset, offset + 4)) };
+    };
+
+    window.__pendingCloseFixture = {
+      chart,
+      setPending,
+      closePoint,
+      get closeRequests() { return closeRequests; },
+      captureBaseline() {
+        const sample = point();
+        baseline = sample.data;
+        baselineLine = sample.line;
+      },
+      compare() {
+        const sample = point();
+        let changedPixels = 0;
+        for (let i = 0; i < baseline.length; i += 4) {
+          if (baseline[i] !== sample.data[i]
+              || baseline[i + 1] !== sample.data[i + 1]
+              || baseline[i + 2] !== sample.data[i + 2]
+              || baseline[i + 3] !== sample.data[i + 3]) changedPixels++;
+        }
+        return { changedPixels, baselineLine, pendingLine: sample.line };
+      },
+    };
+    window.addEventListener('pagehide', () => chart.destroy(), { once: true });
+  </script>
+</body>
+</html>

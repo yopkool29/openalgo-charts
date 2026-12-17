@@ -75,6 +75,8 @@ export interface PriceLineOptions {
   pillGapBars?: number;
   /** Draw a close (cancel) segment at the end of the pill group; hit-tests as `${id}::close`. */
   closeButton?: boolean;
+  /** Dim the pill contents without dimming the price line. */
+  pillMuted?: boolean;
   /** Stable id returned by hit-test (for click/drag routing). */
   id: string;
   /** Cursor hint when hovered (e.g. 'ns-resize' for draggable lines). */
@@ -118,7 +120,7 @@ export class PriceLine implements IPrimitive {
   private _ghostPrice: number | null = null;
   /** Pill-group geometry from the last draw (media px) for hit-testing. */
   private _group: { x0: number; x1: number; closeX0: number } | null = null;
-  private _late: { pillX: number; y: number; segments: PillSegment[]; boxH: number; padX: number; r: number; transparentBg: boolean; dpr: number } | null = null;
+  private _late: { pillX: number; y: number; segments: PillSegment[]; boxH: number; padX: number; r: number; transparentBg: boolean; pillMuted: boolean; dpr: number } | null = null;
 
   public constructor(opts: PriceLineOptions) {
     this._opts = opts;
@@ -369,8 +371,10 @@ export class PriceLine implements IPrimitive {
       dragging || hovered ? shade(color, 0.12) : color, contrastText(color), boxH, false);
 
     if (hasGroup) {
-      this._late = { pillX, y, segments, boxH, padX, r,
-                     transparentBg, dpr };
+      this._late = {
+        pillX, y, segments, boxH, padX, r, transparentBg,
+        pillMuted: this._opts.pillMuted === true, dpr,
+      };
     }
     ctx.restore();
   }
@@ -385,10 +389,13 @@ export class PriceLine implements IPrimitive {
     const late = this._late;
     this._late = null;
     if (!late) return;
+    ctx.save();
+    if (late.pillMuted) ctx.globalAlpha *= 0.62;
     this._group = drawPillGroup(ctx, late.pillX, late.y, late.segments, {
       height: late.boxH, padX: late.padX, radius: late.r, gap: GAP * late.dpr,
       backplate: late.transparentBg ? undefined : rc.theme.background, dpr: late.dpr,
     });
+    ctx.restore();
   }
 
   public hitTest(x: number, y: number, rc: PrimitiveRenderContext): PrimitiveHit | null {

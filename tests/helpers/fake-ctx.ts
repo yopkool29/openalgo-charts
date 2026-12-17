@@ -9,6 +9,7 @@ export interface Op {
   fillStyle?: string;
   strokeStyle?: string;
   lineWidth?: number;
+  globalAlpha?: number;
   /** The string a fillText op drew, so label content is assertable. */
   text?: string;
   /**
@@ -25,13 +26,21 @@ export class RecordingContext {
   public fillStyle = '#000';
   public strokeStyle = '#000';
   public lineWidth = 1;
+  public globalAlpha = 1;
   public lineJoin = 'miter';
   public font = '10px sans-serif';
   public textAlign = 'left';
   public textBaseline = 'alphabetic';
+  private readonly _alphaStack: number[] = [];
 
-  public save(): void { this.ops.push({ type: 'save', args: [] }); }
-  public restore(): void { this.ops.push({ type: 'restore', args: [] }); }
+  public save(): void {
+    this._alphaStack.push(this.globalAlpha);
+    this.ops.push({ type: 'save', args: [] });
+  }
+  public restore(): void {
+    this.globalAlpha = this._alphaStack.pop() ?? 1;
+    this.ops.push({ type: 'restore', args: [] });
+  }
   public beginPath(): void { this.ops.push({ type: 'beginPath', args: [] }); }
   public closePath(): void { this.ops.push({ type: 'closePath', args: [] }); }
   public moveTo(x: number, y: number): void { this.ops.push({ type: 'moveTo', args: [x, y] }); }
@@ -44,13 +53,29 @@ export class RecordingContext {
     this.ops.push({ type: 'bezierCurveTo', args: [c1x, c1y, c2x, c2y, x, y] });
   }
   public ellipse(x: number, y: number, rx: number, ry: number): void { this.ops.push({ type: 'ellipse', args: [x, y, rx, ry] }); }
-  public stroke(): void { this.ops.push({ type: 'stroke', args: [], strokeStyle: this.strokeStyle, lineWidth: this.lineWidth }); }
-  public fill(): void { this.ops.push({ type: 'fill', args: [], fillStyle: this.fillStyle }); }
+  public stroke(): void {
+    this.ops.push({
+      type: 'stroke', args: [], strokeStyle: this.strokeStyle,
+      lineWidth: this.lineWidth, globalAlpha: this.globalAlpha,
+    });
+  }
+  public fill(): void {
+    this.ops.push({
+      type: 'fill', args: [], fillStyle: this.fillStyle,
+      globalAlpha: this.globalAlpha,
+    });
+  }
   public fillRect(x: number, y: number, w: number, h: number): void {
-    this.ops.push({ type: 'fillRect', args: [x, y, w, h], fillStyle: this.fillStyle });
+    this.ops.push({
+      type: 'fillRect', args: [x, y, w, h], fillStyle: this.fillStyle,
+      globalAlpha: this.globalAlpha,
+    });
   }
   public strokeRect(x: number, y: number, w: number, h: number): void {
-    this.ops.push({ type: 'strokeRect', args: [x, y, w, h], strokeStyle: this.strokeStyle });
+    this.ops.push({
+      type: 'strokeRect', args: [x, y, w, h], strokeStyle: this.strokeStyle,
+      globalAlpha: this.globalAlpha,
+    });
   }
   public setLineDash(d: number[]): void { this.ops.push({ type: 'setLineDash', args: [...d] }); }
   public rect(x: number, y: number, w: number, h: number): void { this.ops.push({ type: 'rect', args: [x, y, w, h] }); }
@@ -79,7 +104,10 @@ export class RecordingContext {
     } as { addColorStop(o: number, c: string): void };
   }
   public fillText(t: string, x: number, y: number): void {
-    this.ops.push({ type: 'fillText', args: [x, y], fillStyle: this.fillStyle, text: t, font: this.font });
+    this.ops.push({
+      type: 'fillText', args: [x, y], fillStyle: this.fillStyle,
+      text: t, font: this.font, globalAlpha: this.globalAlpha,
+    });
   }
   public measureText(t: string): { width: number } { return { width: t.length * 6 }; }
   public setTransform(): void { this.ops.push({ type: 'setTransform', args: [] }); }

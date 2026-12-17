@@ -91,6 +91,7 @@ chart.trading.on('trading:order_cancel', ({ orderId }) => exchange.cancel(orderI
 | `pnlPercent` | `string?` | pre-formatted P&L percent |
 | `color` | `string?` | per-position line color override |
 | `readOnly` | `boolean?` | hide the close button |
+| `pendingClose` | `boolean?` | dim the full pill and hide its close button while close confirmation is pending |
 | `variant` | `'standard' \| 'line-only'` | `line-only` renders just the line + axis tag (no pill) |
 
 ### `TradingOrder`

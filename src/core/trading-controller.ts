@@ -38,6 +38,8 @@ export interface TradingPosition {
   lineWidth?: number;
   color?: string;
   readOnly?: boolean;
+  /** Dims the full pill and hides its close button while a close is pending. */
+  pendingClose?: boolean;
   variant?: TradingLineVariant;
   /** Anchor the pill just after the last bar rather than at the line start. */
   anchorAfterLastBar?: boolean;
@@ -451,7 +453,7 @@ export class TradingController {
   }
 
   private _sig(o: PriceLineOptions): string {
-    return `${o.color}|${o.dashed}|${o.closeButton === true}|${o.cursor ?? ''}|${o.cancelOnEscape === true}|${o.leftLabel !== undefined}|${o.leftLabelColor ?? ''}|${o.badge ?? ''}|${o.qty ?? ''}|${o.lineWidth ?? ''}|${o.leftNubBars ?? ''}|${o.pillGapBars ?? ''}|${o.extentFromRight ?? ''}`;
+    return `${o.color}|${o.dashed}|${o.closeButton === true}|${o.cursor ?? ''}|${o.cancelOnEscape === true}|${o.leftLabel !== undefined}|${o.leftLabelColor ?? ''}|${o.badge ?? ''}|${o.qty ?? ''}|${o.lineWidth ?? ''}|${o.leftNubBars ?? ''}|${o.pillGapBars ?? ''}|${o.extentFromRight ?? ''}|${o.pillMuted === true}`;
   }
 
   /** Info segment for a position: live P&L text (side/size live in badge/qty). */
@@ -471,12 +473,13 @@ export class TradingController {
       badge: lineOnly ? undefined : p.side.toUpperCase(),
       qty: lineOnly ? undefined : p.size,
       leftLabel: lineOnly ? undefined : this._positionPill(p),
-      closeButton: !lineOnly && p.readOnly !== true,
+      closeButton: !lineOnly && p.readOnly !== true && p.pendingClose !== true,
       extentFromRight: 1,
       leftNubBars: p.leftNubBars,
       pillGapBars: p.pillGapBars,
       leftLabelColor: p.pnlColor,
       leftLabelBold: true,
+      pillMuted: p.pendingClose === true,
       anchorAfterLastBar: p.anchorAfterLastBar ?? true,
     } satisfies LooseOptional<PriceLineOptions> as PriceLineOptions; // a line-only position leaves its badge, size and pill undefined, which the line reads as absent
   }

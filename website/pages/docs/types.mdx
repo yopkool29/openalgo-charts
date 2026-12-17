@@ -726,12 +726,15 @@ interface PriceLineOptions {
   leftLabel?: string;
   extentFromRight?: number;
   closeButton?: boolean;
+  pillMuted?: boolean;
   id: string;
   cursor?: string;
 }
 ```
 
 Options for `chart.addPriceLine(opts, paneIndex)`. `lineWidth` defaults to 1. `lineStyle` is the three-way form of `dashed` (`'solid' | 'dashed' | 'dotted'`, the same `CanvasLineStyle` the grid and crosshair use) and wins when both are set; with only `dashed` set, a line draws exactly as it always did. `id` is the `externalId` returned by hit-tests and routed to click/drag callbacks. `extentFromRight` (0..1) controls how far the line spans from the right axis (`1` = full width, the default). `badge`, `qty`, `leftLabel`, and `closeButton` compose the broker-style segmented pill group at the left end of the line (`[badge][qty][leftLabel][close]`), where `badge` is a solid segment in the line color (e.g. `BUY`, `SL`), `qty` and `leftLabel` are neutral boxed segments, and the close segment hit-tests as `${id}::close`. `PriceLine.setDragGhost(price | null)` shows a dimmed reference line at the pre-drag price while dragging.
+
+`pillMuted` dims only the pill group; the price line remains unchanged.
 
 ### `PriceLevelStyle`
 
@@ -1353,6 +1356,7 @@ interface TradingPosition {
   pnlPercent?: string;
   color?: string;
   readOnly?: boolean;
+  pendingClose?: boolean;
   variant?: TradingLineVariant;
 }
 ```

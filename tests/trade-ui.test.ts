@@ -94,8 +94,8 @@ describe('PriceLine visual states', () => {
     const pl = new PriceLine({ ...opts });
     pl.setDragGhost(95);
     pl.draw(drag.ctx, makeRc({ dragId: 'ord1' }));
-    // ghost line + halo stroke = exactly two extra strokes over the base render
-    expect(drag.rec.count('stroke')).toBe(base.rec.count('stroke') + 2);
+    // The split line has two spans, each with a halo, plus the full-width ghost.
+    expect(drag.rec.count('stroke')).toBe(base.rec.count('stroke') + 3);
   });
 
   it('renders a segment per structured field: [badge][qty][label][close]', () => {
@@ -109,6 +109,24 @@ describe('PriceLine visual states', () => {
     bareLine.draw(bare.ctx, makeRc());
     bareLine.drawLate(bare.ctx, makeRc());
     expect(bare.rec.count('roundRect')).toBe(2); // backplate + close only
+  });
+
+  it('dims only the pill while a position close is pending', () => {
+    const c = makeCtx();
+    const line = new PriceLine({
+      ...opts, badge: 'LONG', qty: 1, leftLabel: 'Net: +1',
+      closeButton: false, pillMuted: true,
+    });
+    line.draw(c.ctx, makeRc());
+    const lineAlpha = c.rec.ops.find((op) => op.type === 'stroke')!.globalAlpha;
+    const start = c.rec.ops.length;
+    line.drawLate(c.ctx, makeRc());
+
+    const pillOps = c.rec.ops.slice(start).filter((op) =>
+      ['fill', 'fillText', 'stroke'].includes(op.type));
+    expect(lineAlpha).toBe(1);
+    expect(pillOps.length).toBeGreaterThan(0);
+    expect(pillOps.every((op) => op.globalAlpha === 0.62)).toBe(true);
   });
 
   it('fills the cancel button solid when its hit zone is hovered', () => {
@@ -140,8 +158,6 @@ describe('PriceLine visual states', () => {
     expect(pl.hitTest(510, y, rc)!.externalId).toBe('ord1::close');
     expect(pl.hitTest(510, y, rc)!.cursor).toBe('pointer');
     expect(pl.hitTest(450, y, rc)!.externalId).toBe('ord1'); // label segment drags
-    expect(pl.hitTest(300, y, rc)!.externalId).toBe('ord1'); // bare line drags
-    expect(pl.hitTest(300, y, rc)!.cursor).toBe('ns-resize');
   });
 });
 

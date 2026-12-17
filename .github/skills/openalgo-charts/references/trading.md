@@ -93,6 +93,7 @@ On `chart.on` the payload is typed by the name (`TradingOrderModifyEvent`, `Trad
 | `pnlPercent` | `string` | no | Appended as `pnlText (pnlPercent)`; ignored without `pnlText` |
 | `color` | `string` | no | Overrides the side colour |
 | `readOnly` | `boolean` | no | `true` hides the cancel button (`closeButton: false`) |
+| `pendingClose` | `boolean` | no | Dims the pill and hides its close button while the venue confirms the close |
 | `variant` | `'standard' \| 'line-only'` | no | `line-only` drops badge, qty, info and the cancel button |
 
 Positions are drawn with a hard-coded `lineWidth: 2`, `dashed: false`, `extentFromRight: 0.3`. **Position lines are never draggable**: `_positionOpts` sets no `cursor`, so there is no `trading:position_modify` event.
