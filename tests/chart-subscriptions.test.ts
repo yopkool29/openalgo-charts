@@ -103,9 +103,8 @@ describe('host subscriptions beside the trade layer', () => {
     const hostMoves: string[] = [], hostEnds: string[] = [];
     chart.subscribeDrag((id) => hostMoves.push(id), (id) => hostEnds.push(id));
 
-    // The line away from its pill group: that part of the line drags.
-    const at = { x: 60, y: chart.priceToCoordinate(PRICE) as number };
-    drag(el, at, 40);
+    // The press must land on a drawn span: the pill breaks the line's run.
+    drag(el, xOf(chart, 'ord:o1', PRICE), 40);
 
     expect(modifies).toHaveLength(1);
     expect(modifies[0]!.orderId).toBe('o1');
@@ -113,6 +112,24 @@ describe('host subscriptions beside the trade layer', () => {
     expect(modifies[0]!.newPrice).toBeLessThan(PRICE);
     expect(hostMoves.length).toBeGreaterThan(0);
     expect(hostEnds).toEqual(['ord:o1']);
+  });
+
+  it('a non-hit-testable preview line does not starve an order drag', () => {
+    const { chart, el } = makeChart();
+    // Same price as the order and full-width enough to cover its draggable
+    // spans: before `hitTestable`, this decorative line won every press.
+    chart.addPriceLine({
+      price: PRICE, color: '#f59e0b', lineWidth: 1, dashed: true,
+      id: 'preview', leftLabel: 'B LIMIT · S STOP', hitTestable: false,
+    });
+    chart.trading.setOrders([order()]);
+    const modifies: { orderId: string; newPrice: number }[] = [];
+    chart.on('trading:order_modify', (e) => modifies.push(e));
+
+    drag(el, xOf(chart, 'ord:o1', PRICE), 30);
+
+    expect(modifies).toHaveLength(1);
+    expect(modifies[0]!.orderId).toBe('o1');
   });
 
   it('a host that subscribed before the trade layer was built keeps its callbacks', () => {
@@ -125,7 +142,7 @@ describe('host subscriptions beside the trade layer', () => {
     chart.on('trading:order_cancel', (e) => cancels.push(e));
 
     click(el, xOf(chart, 'ord:o1::close', PRICE));
-    drag(el, { x: 60, y: chart.priceToCoordinate(PRICE) as number }, 30);
+    drag(el, xOf(chart, 'ord:o1', PRICE), 30);
 
     expect(cancels).toEqual([{ orderId: 'o1' }]);
     expect(hostClicks).toEqual(['ord:o1::close']);

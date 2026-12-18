@@ -724,17 +724,28 @@ interface PriceLineOptions {
   badge?: string;
   qty?: string | number;
   leftLabel?: string;
+  leftLabelColor?: string;
+  leftLabelBold?: boolean;
   extentFromRight?: number;
+  anchorAfterLastBar?: boolean;
+  anchorPillRight?: boolean;
+  chainGroup?: () => { x1: number } | null;
+  leftNubBars?: number;
+  pillGapBars?: number;
   closeButton?: boolean;
   pillMuted?: boolean;
   id: string;
   cursor?: string;
+  cancelOnEscape?: boolean;
+  hitTestable?: boolean;
 }
 ```
 
 Options for `chart.addPriceLine(opts, paneIndex)`. `lineWidth` defaults to 1. `lineStyle` is the three-way form of `dashed` (`'solid' | 'dashed' | 'dotted'`, the same `CanvasLineStyle` the grid and crosshair use) and wins when both are set; with only `dashed` set, a line draws exactly as it always did. `id` is the `externalId` returned by hit-tests and routed to click/drag callbacks. `extentFromRight` (0..1) controls how far the line spans from the right axis (`1` = full width, the default). `badge`, `qty`, `leftLabel`, and `closeButton` compose the broker-style segmented pill group at the left end of the line (`[badge][qty][leftLabel][close]`), where `badge` is a solid segment in the line color (e.g. `BUY`, `SL`), `qty` and `leftLabel` are neutral boxed segments, and the close segment hit-tests as `${id}::close`. `PriceLine.setDragGhost(price | null)` shows a dimmed reference line at the pre-drag price while dragging.
 
 `pillMuted` dims only the pill group; the price line remains unchanged.
+
+`anchorAfterLastBar` places the pill just after the last candle, inside the plot. `anchorPillRight` instead pins it at the right edge of the plot and wins when both are set. `leftNubBars` controls the short line segment ending at the pill, and `pillGapBars` adds space after the last candle for the after-last-bar anchor. `hitTestable: false` keeps the line visible but removes it from pointer hit-testing, for a decorative preview that must never steal a drag.
 
 ### `PriceLevelStyle`
 

@@ -57,6 +57,35 @@ describe('PriceLine primitive', () => {
     expect(pl.hitTest(100, yAt50 + 20, rc)).toBeNull(); // far away
   });
 
+  it('anchorPillRight pins the pill at the right edge of the plot', () => {
+    const { rc } = makeRc(); // plotWidth 600, dpr 1
+    const pl = new PriceLine({
+      price: 50, color: '#fff', lineWidth: 1, dashed: false,
+      id: 'preview', leftLabel: 'B LIMIT', anchorAfterLastBar: true,
+      anchorPillRight: true, pillGapBars: 0,
+    });
+    const hc = makeCtx();
+    pl.draw(hc.ctx, rc);
+    pl.drawLate(hc.ctx, rc);
+    expect(pl.groupMetrics()!.x1).toBeCloseTo(rc.plotWidth - 4, 5);
+  });
+
+  it('hitTestable false never captures the pointer, even on its pill', () => {
+    const { rc } = makeRc();
+    const pl = new PriceLine({
+      price: 50, color: '#fff', lineWidth: 1, dashed: false,
+      id: 'preview', leftLabel: 'B LIMIT · S STOP', hitTestable: false,
+    });
+    const hc = makeCtx();
+    pl.draw(hc.ctx, rc);
+    pl.drawLate(hc.ctx, rc);
+    const yAt50 = rc.priceScale.priceToY(50);
+    const g = pl.groupMetrics();
+    expect(g).not.toBeNull();
+    expect(pl.hitTest((g!.x0 + g!.x1) / 2, yAt50, rc)).toBeNull();
+    expect(pl.hitTest(g!.x1 + 20, yAt50, rc)).toBeNull();
+  });
+
   it('setPrice requests a repaint via the host', () => {
     let updates = 0;
     const pl = new PriceLine({ price: 50, color: '#fff', lineWidth: 1, dashed: false, id: 'x' });
@@ -99,7 +128,8 @@ describe('PriceLine primitive', () => {
     const leg = new PriceLine({ price: 50, color: '#fff', lineWidth: 1, dashed: false, id: 'b', extentFromRight: 0.3, leftLabel: 'BUY 100 LIMIT' });
     leg.draw(partial.ctx, rc);
     leg.drawLate(partial.ctx, rc); // the pane paints pills in a second pass
-    expect(partial.rec.ops.find((o) => o.type === 'moveTo')!.args[0]).toBe(420); // 600 * (1 - 0.3)
+    // The line resumes after the pill rather than running underneath it.
+    expect(partial.rec.ops.find((o) => o.type === 'moveTo')!.args[0]).toBe(leg.groupMetrics()!.x1);
     expect(partial.rec.count('fillRect')).toBe(1); // right price tag
     expect(partial.rec.count('roundRect')).toBe(2); // group backplate + label segment
   });

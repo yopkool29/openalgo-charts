@@ -50,6 +50,13 @@ export interface PriceLineOptions {
    */
   anchorAfterLastBar?: boolean;
   /**
+   * Pin the pill at the right edge of the plot, clamped just inside it so it
+   * never slides under the price axis. Useful for a preview or level whose
+   * exact relation to the last bar does not matter. A chained pill keeps its
+   * chain anchor; otherwise this wins over `anchorAfterLastBar`.
+   */
+  anchorPillRight?: boolean;
+  /**
    * Geometry of a reference pill this one chains after (horizontal stacking,
    * e.g. a bracket leg following its position pill). Media-px metrics as the
    * reference line last drew them; absent or undrawn falls back to the own anchor.
@@ -83,6 +90,12 @@ export interface PriceLineOptions {
   cursor?: string;
   /** Opt in to Escape cancellation; the host must restore any drag preview. */
   cancelOnEscape?: boolean;
+  /**
+   * Whether the line participates in hit-testing. Default true. Set false for
+   * a purely decorative line that follows the pointer: it must still paint,
+   * but never steal a press from a draggable line underneath.
+   */
+  hitTestable?: boolean;
 }
 
 /**
@@ -225,7 +238,7 @@ export class PriceLine implements IPrimitive {
     // edge rather than show through the transparent-theme segments.
     const hasGroup = this._opts.badge !== undefined || this._opts.qty !== undefined ||
       (this._opts.leftLabel !== undefined && this._opts.leftLabel !== '') || this._opts.closeButton === true;
-    let segments: PillSegment[] = [];
+    const segments: PillSegment[] = [];
     let pillX = 0;
     let pillRightX = 0;
     let capLine = false;
@@ -273,6 +286,8 @@ export class PriceLine implements IPrimitive {
       const chain = this._opts.chainGroup?.() ?? null;
       if (chain !== null) {
         anchor = Math.round(chain.x1 * dpr) + 4 * dpr;
+      } else if (this._opts.anchorPillRight === true) {
+        anchor = xEnd - totalW - 4 * dpr;
       } else if (this._opts.anchorAfterLastBar === true) {
         const bx = lastBarX(rc, dpr, this._opts.pillGapBars ?? 0);
         anchor = Number.isFinite(bx) ? Math.max(4 * dpr, bx) : xStart + (extent === 1 ? 6 * dpr : 0);
@@ -281,10 +296,11 @@ export class PriceLine implements IPrimitive {
       }
       const maxX = xEnd - totalW - 4 * dpr;
       pillX = Math.max(4 * dpr, Math.min(anchor, maxX));
-      // The after-last-bar anchor also earns the short nub left of the pill
-      // (~5 bars, a level hint near the price action): chained pills would
-      // splash theirs across the parent they follow, so theirs stays off.
-      capLine = chain === null && this._opts.anchorAfterLastBar === true;
+      // Anchored pills also earn the short nub left of the pill (~5 bars,
+      // a level hint near the price action): chained pills would splash
+      // theirs across the parent they follow, so theirs stays off.
+      capLine = chain === null
+        && (this._opts.anchorAfterLastBar === true || this._opts.anchorPillRight === true);
       pillRightX = pillX + totalW;
     }
     // Never under the pill, on any geometry: the line is a left part ending
@@ -402,6 +418,7 @@ export class PriceLine implements IPrimitive {
   }
 
   public hitTest(x: number, y: number, rc: PrimitiveRenderContext): PrimitiveHit | null {
+    if (this._opts.hitTestable === false) return null;
     if (x < 0 || x > rc.plotWidth) return null;
     const lineY = rc.priceScale.priceToY(this._opts.price);
     const distance = Math.abs(y - lineY);
