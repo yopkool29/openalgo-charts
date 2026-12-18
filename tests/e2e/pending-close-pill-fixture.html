@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pending close pill fixture</title>
+  <title>Pending cancel pill fixture</title>
   <style>
     html, body, #chart { width: 100%; height: 100%; margin: 0; background: #0d0e12; }
   </style>
@@ -31,40 +31,49 @@
     chart.setVisibleLogicalRange({ from: 0, to: 84 });
     chart.panes()[0].priceScale.setFixedRange({ min: 98, max: 102 });
 
-    const setPending = pendingClose => chart.trading.setPositions([{
-      id: 'position',
-      side: 'long',
-      entryPrice: 100,
+    const setPending = pendingCancel => chart.trading.setOrders([{
+      id: 'order',
+      type: 'limit',
+      side: 'buy',
+      price: 100,
       size: 2,
-      pnlText: 'Net: +12.00',
-      pnlColor: '#16a34a',
-      pendingClose,
+      pendingCancel,
     }]);
     setPending(new URLSearchParams(location.search).get('pending') === '1');
     let closeRequests = 0;
-    chart.trading.on('trading:position_close', () => {
+    chart.trading.on('trading:order_cancel', () => {
       closeRequests++;
       setPending(true);
     });
 
     let baseline;
     let baselineLine;
+    let baselineBadge;
+    const line = () => host.querySelector('canvas');
+    const orderLine = () => chart.panes()[0].primitives().find(primitive =>
+      primitive instanceof PriceLine && primitive.options().id === 'ord:order');
     const closePoint = () => {
-      const line = chart.panes()[0].primitives().find(primitive =>
-        primitive instanceof PriceLine && primitive.options().id === 'pos:position');
-      const group = line.groupMetrics();
+      const group = orderLine().groupMetrics();
       return { x: (group.closeX0 + group.x1) / 2, y: chart.priceToCoordinate(100, 0) };
     };
     const point = () => {
-      const canvas = host.querySelector('canvas');
+      const canvas = line();
       const ratio = canvas.width / host.clientWidth;
       const x = Math.floor((chart.timeScale.width - 2) * ratio);
       const y = Math.floor(chart.priceToCoordinate(100, 0) * ratio);
+      const group = orderLine().groupMetrics();
+      const badgeX = Math.floor((group.x0 + 12) * ratio);
+      const badgeY = Math.floor((chart.priceToCoordinate(100, 0) + 6) * ratio);
       const data = canvas.getContext('2d', { willReadFrequently: true }).getImageData(
         0, 0, canvas.width, canvas.height,
       ).data;
       const offset = (y * canvas.width + x) * 4;
-      return { data, line: Array.from(data.slice(offset, offset + 4)) };
+      const badgeOffset = (badgeY * canvas.width + badgeX) * 4;
+      return {
+        data,
+        line: Array.from(data.slice(offset, offset + 4)),
+        badge: Array.from(data.slice(badgeOffset, badgeOffset + 4)),
+      };
     };
 
     window.__pendingCloseFixture = {
@@ -76,6 +85,7 @@
         const sample = point();
         baseline = sample.data;
         baselineLine = sample.line;
+        baselineBadge = sample.badge;
       },
       compare() {
         const sample = point();
@@ -86,7 +96,10 @@
               || baseline[i + 2] !== sample.data[i + 2]
               || baseline[i + 3] !== sample.data[i + 3]) changedPixels++;
         }
-        return { changedPixels, baselineLine, pendingLine: sample.line };
+        return {
+          changedPixels, baselineLine, pendingLine: sample.line,
+          baselineBadge, pendingBadge: sample.badge,
+        };
       },
     };
     window.addEventListener('pagehide', () => chart.destroy(), { once: true });

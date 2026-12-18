@@ -53,12 +53,25 @@ describe('TradingController', () => {
     expect(ord.cancelOnEscape).toBe(true);
   });
 
-  it('dims a pending-close position pill and hides its close affordance', () => {
+  it('grays a pending-close position pill and hides its close affordance', () => {
     const h = fakeHost();
     const tc = new TradingController(h.host);
     tc.setPositions([{
       id: 'p1', side: 'long', entryPrice: 100, size: 1,
       pendingClose: true,
+    }]);
+
+    const opts = h.lines()[0].options();
+    expect(opts.pillMuted).toBe(true);
+    expect(opts.closeButton).toBe(false);
+  });
+
+  it('grays a pending-cancel order pill and hides its cancel affordance', () => {
+    const h = fakeHost();
+    const tc = new TradingController(h.host);
+    tc.setOrders([{
+      id: 'o1', type: 'limit', side: 'buy', price: 100, size: 1,
+      pendingCancel: true,
     }]);
 
     const opts = h.lines()[0].options();

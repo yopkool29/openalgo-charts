@@ -38,7 +38,7 @@ export interface TradingPosition {
   lineWidth?: number;
   color?: string;
   readOnly?: boolean;
-  /** Dims the full pill and hides its close button while a close is pending. */
+  /** Grays and dims the full pill, and hides its close button while a close is pending. */
   pendingClose?: boolean;
   variant?: TradingLineVariant;
   /** Anchor the pill just after the last bar rather than at the line start. */
@@ -57,6 +57,8 @@ export interface TradingOrder {
   lineStyle?: TradingLineStyle;
   lineWidth?: number;
   readOnly?: boolean;
+  /** Grays and dims the pill and hides its cancel button during cancellation. */
+  pendingCancel?: boolean;
   draggable?: boolean;
   variant?: TradingLineVariant;
   /** Line span as a fraction of the plot width measured from the right axis. */
@@ -500,7 +502,8 @@ export class TradingController {
       badge: lineOnly ? undefined : (o.bracketRole ?? o.side).toUpperCase(),
       qty: lineOnly ? undefined : o.size,
       leftLabel: lineOnly || o.bracketRole !== undefined ? undefined : o.type.replace('_', ' ').toUpperCase(),
-      closeButton: !lineOnly && o.readOnly !== true,
+      closeButton: !lineOnly && o.readOnly !== true && o.pendingCancel !== true,
+      pillMuted: o.pendingCancel === true,
       extentFromRight: o.extentFromRight ?? 1,
       leftNubBars: o.leftNubBars,
       pillGapBars: o.pillGapBars,

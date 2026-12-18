@@ -111,7 +111,7 @@ describe('PriceLine visual states', () => {
     expect(bare.rec.count('roundRect')).toBe(2); // backplate + close only
   });
 
-  it('dims only the pill while a position close is pending', () => {
+  it('grays and dims only the pill while a position close is pending', () => {
     const c = makeCtx();
     const line = new PriceLine({
       ...opts, badge: 'LONG', qty: 1, leftLabel: 'Net: +1',
@@ -126,7 +126,8 @@ describe('PriceLine visual states', () => {
       ['fill', 'fillText', 'stroke'].includes(op.type));
     expect(lineAlpha).toBe(1);
     expect(pillOps.length).toBeGreaterThan(0);
-    expect(pillOps.every((op) => op.globalAlpha === 0.62)).toBe(true);
+    expect(pillOps.every((op) => op.globalAlpha === 0.68)).toBe(true);
+    expect((c.ctx as unknown as { filter: string }).filter).toBe('grayscale(1)');
   });
 
   it('fills the cancel button solid when its hit zone is hovered', () => {

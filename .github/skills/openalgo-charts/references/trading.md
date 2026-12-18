@@ -93,7 +93,7 @@ On `chart.on` the payload is typed by the name (`TradingOrderModifyEvent`, `Trad
 | `pnlPercent` | `string` | no | Appended as `pnlText (pnlPercent)`; ignored without `pnlText` |
 | `color` | `string` | no | Overrides the side colour |
 | `readOnly` | `boolean` | no | `true` hides the cancel button (`closeButton: false`) |
-| `pendingClose` | `boolean` | no | Dims the pill and hides its close button while the venue confirms the close |
+| `pendingClose` | `boolean` | no | Grays and dims the pill and hides its close button while the venue confirms the close |
 | `variant` | `'standard' \| 'line-only'` | no | `line-only` drops badge, qty, info and the cancel button |
 
 Positions are drawn with a hard-coded `lineWidth: 2`, `dashed: false`, `extentFromRight: 0.3`. **Position lines are never draggable**: `_positionOpts` sets no `cursor`, so there is no `trading:position_modify` event.
@@ -113,6 +113,7 @@ Positions are drawn with a hard-coded `lineWidth: 2`, `dashed: false`, `extentFr
 | `lineStyle` | `'solid' \| 'dashed' \| 'dotted'` | no | Default `'solid'` |
 | `lineWidth` | `number` | no | Default `1` |
 | `readOnly` | `boolean` | no | Hides the cancel button and (unless `draggable` is set) disables drag |
+| `pendingCancel` | `boolean` | no | Grays and dims the pill and hides its cancel button while the venue confirms cancellation |
 | `draggable` | `boolean` | no | Defaults to `readOnly !== true`; forced off by `variant: 'line-only'` |
 | `variant` | `'standard' \| 'line-only'` | no | Line + axis tag only |
 

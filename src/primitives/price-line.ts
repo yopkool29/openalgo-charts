@@ -75,7 +75,7 @@ export interface PriceLineOptions {
   pillGapBars?: number;
   /** Draw a close (cancel) segment at the end of the pill group; hit-tests as `${id}::close`. */
   closeButton?: boolean;
-  /** Dim the pill contents without dimming the price line. */
+  /** Desaturate and dim the pill without changing the price line. */
   pillMuted?: boolean;
   /** Stable id returned by hit-test (for click/drag routing). */
   id: string;
@@ -390,7 +390,10 @@ export class PriceLine implements IPrimitive {
     this._late = null;
     if (!late) return;
     ctx.save();
-    if (late.pillMuted) ctx.globalAlpha *= 0.62;
+    if (late.pillMuted) {
+      ctx.filter = 'grayscale(1)';
+      ctx.globalAlpha *= 0.68;
+    }
     this._group = drawPillGroup(ctx, late.pillX, late.y, late.segments, {
       height: late.boxH, padX: late.padX, radius: late.r, gap: GAP * late.dpr,
       backplate: late.transparentBg ? undefined : rc.theme.background, dpr: late.dpr,

@@ -6,7 +6,13 @@ declare global {
       captureBaseline(): void;
       closePoint(): { x: number; y: number };
       closeRequests: number;
-      compare(): { changedPixels: number; baselineLine: number[]; pendingLine: number[] };
+      compare(): {
+        changedPixels: number;
+        baselineLine: number[];
+        pendingLine: number[];
+        baselineBadge: number[];
+        pendingBadge: number[];
+      };
     };
   }
 }
@@ -34,15 +40,19 @@ async function paint(page: Page): Promise<void> {
     requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
 }
 
-test('pending close dims the pill but leaves its price line unchanged', async ({ page }, info) => {
+test('pending cancel grays the order pill but leaves its price line unchanged', async ({ page }, info) => {
   await page.evaluate(() => window.__pendingCloseFixture.captureBaseline());
   const closePoint = await page.evaluate(() => window.__pendingCloseFixture.closePoint());
   await page.mouse.click(closePoint.x, closePoint.y);
+  await page.mouse.move(1, 1);
   await paint(page);
 
   expect(await page.evaluate(() => window.__pendingCloseFixture.closeRequests)).toBe(1);
   const result = await page.evaluate(() => window.__pendingCloseFixture.compare());
   expect(result.changedPixels).toBeGreaterThan(500);
   expect(result.pendingLine).toEqual(result.baselineLine);
-  await page.screenshot({ path: info.outputPath('pending-close-pill.png') });
+  const saturation = ([r, g, b]: number[]) => Math.max(r, g, b) - Math.min(r, g, b);
+  expect(saturation(result.baselineBadge)).toBeGreaterThan(15);
+  expect(saturation(result.pendingBadge)).toBeLessThan(8);
+  await page.screenshot({ path: info.outputPath('pending-cancel-pill.png') });
 });
