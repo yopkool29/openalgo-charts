@@ -228,7 +228,7 @@ export function drawPillGroup(
   x: number,
   yCenter: number,
   segments: readonly PillSegment[],
-  opts: { height: number; padX: number; radius: number; gap: number; backplate?: string | undefined; dpr: number; fontPx?: number },
+  opts: { height: number; padX: number; radius: number; gap: number; backplate?: string | undefined; occlude?: boolean; dpr: number; fontPx?: number },
 ): PillGroupMetrics {
   const { height, padX, radius, gap, dpr } = opts;
   const fontPx = opts.fontPx ?? 11;
@@ -239,6 +239,16 @@ export function drawPillGroup(
     roundRectPath(ctx, x, yCenter - height / 2, total, height, radius);
     ctx.fillStyle = opts.backplate;
     ctx.fill();
+  } else if (opts.occlude === true) {
+    // A transparent theme has no solid colour to underfill with. Clearing the
+    // group's footprint is what keeps lines and candles from bleeding through
+    // the translucent segments.
+    ctx.save();
+    ctx.beginPath();
+    roundRectPath(ctx, x, yCenter - height / 2, total, height, radius);
+    ctx.clip();
+    ctx.clearRect(x, yCenter - height / 2, total, height);
+    ctx.restore();
   }
   let closeX0 = Number.POSITIVE_INFINITY;
   let cx = x;

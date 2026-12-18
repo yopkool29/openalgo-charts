@@ -118,7 +118,8 @@ export class PositionMarker implements IPrimitive {
       },
     ], {
       height: boxH, padX, radius: r, gap: GAP * dpr,
-      backplate: rc.theme.background === 'transparent' ? undefined : rc.theme.background, dpr,
+      backplate: rc.theme.background === 'transparent' ? undefined : rc.theme.background,
+      occlude: rc.theme.background === 'transparent', dpr,
     });
     ctx.restore();
   }

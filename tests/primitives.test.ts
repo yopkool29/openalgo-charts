@@ -70,6 +70,19 @@ describe('PriceLine primitive', () => {
     expect(pl.groupMetrics()!.x1).toBeCloseTo(rc.plotWidth - 4, 5);
   });
 
+  it('a transparent-theme pill clears the plot it covers', () => {
+    const { rc } = makeRc();
+    rc.theme = { ...rc.theme, background: 'transparent' };
+    const pl = new PriceLine({
+      price: 50, color: '#fff', lineWidth: 1, dashed: false,
+      id: 'preview', leftLabel: 'B LIMIT',
+    });
+    const hc = makeCtx();
+    pl.draw(hc.ctx, rc);
+    pl.drawLate(hc.ctx, rc);
+    expect(hc.rec.count('clearRect')).toBe(1);
+  });
+
   it('hitTestable false never captures the pointer, even on its pill', () => {
     const { rc } = makeRc();
     const pl = new PriceLine({

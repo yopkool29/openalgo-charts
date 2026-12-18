@@ -412,7 +412,8 @@ export class PriceLine implements IPrimitive {
     }
     this._group = drawPillGroup(ctx, late.pillX, late.y, late.segments, {
       height: late.boxH, padX: late.padX, radius: late.r, gap: GAP * late.dpr,
-      backplate: late.transparentBg ? undefined : rc.theme.background, dpr: late.dpr,
+      backplate: late.transparentBg ? undefined : rc.theme.background,
+      occlude: late.transparentBg, dpr: late.dpr,
     });
     ctx.restore();
   }
